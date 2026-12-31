@@ -7,7 +7,6 @@
   const COL = {
     bg: '#0a2f3b', grid: '#1d4350', text: '#a9c3c8', white: '#ffffff',
     up: '#37c978', down: '#ff5a47', flat: '#6f8f97',
-    ma7: '#ffce3a', ma30: 'rgba(255,255,255,.85)', res: '#ff8f80', sup: '#5fe0a0',
   };
   const FONT = 'Outfit, "Avenir Next", "Segoe UI", system-ui, sans-serif';
   /* n = candles shown, min = slots kept on screen while the history is still short (so one candle is not a wall) */
@@ -17,13 +16,8 @@
     Q: { n: 13, weekly: true, min: 8, name: 'the last 13 weeks' },
     Y: { n: 52, weekly: true, min: 12, name: 'the last 52 weeks' },
   };
-  /* event labels, most important first. `above` = the side of the candle tried first. */
-  const MARKS = [
-    { type: 'breakout', text: 'Breakout', above: false },
-    { type: 'halt', text: 'Halt', above: false },
-    { type: 'rejected', text: 'Rejected', above: true },
-    { type: 'alert', text: 'Alert', above: false },
-  ];
+  /* a finished move's name, cut at a word so it fits over a candle */
+  const brief = (t, n) => { t = String(t || ''); if (t.length <= n) return t; const k = t.slice(0, n + 1).lastIndexOf(' '); return t.slice(0, k > 8 ? k : n).replace(/[,:]$/, '') + '…'; };
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const START = 10000; /* the price before the first candle: $100.00 */
@@ -71,22 +65,6 @@
     for (const w of out) if (w.kind === 'flatweek') w.kind = w.halt ? 'halt' : 'rest';
     return out;
   }
-  /* simple average of the last n closes at each day, keyed by date (cents, not rounded) */
-  function smaMap(rows, n) {
-    const m = new Map(); let sum = 0;
-    for (let i = 0; i < rows.length; i++) {
-      sum += rows[i].c;
-      if (i >= n) sum -= rows[i - n].c;
-      if (i >= n - 1) m.set(rows[i].date, sum / n);
-    }
-    return m;
-  }
-  function lastSma(rows, n) {
-    if (rows.length < n) return null;
-    let sum = 0;
-    for (let i = rows.length - n; i < rows.length; i++) sum += rows[i].c;
-    return sum / n;
-  }
   /* cheap fingerprint of the history, so update() can tell "only the live candle moved" from "the past changed" */
   function fingerprint(cs) {
     let h = cs.length | 0;
@@ -103,11 +81,6 @@
   function bar(r) {
     const col = isFlat(r.kind) ? COL.flat : r.c >= r.o ? COL.up : COL.down;
     return { time: r.date, open: dollars(r.o), high: dollars(r.h), low: dollars(r.l), close: dollars(r.c), color: col, wickColor: col, borderColor: r.live ? COL.white : col };
-  }
-  /* at most two resistance and two support lines: the ones nearest to the price */
-  function pickLevels(levels, price) {
-    const near = (list, n) => [...new Set((list || []).filter(Number.isFinite))].sort((a, b) => Math.abs(a - price) - Math.abs(b - price)).slice(0, n);
-    return { res: near(levels && levels.res, 2), sup: near(levels && levels.sup, 2) };
   }
   /* the width the library gives a candle body, in bitmap pixels (same arithmetic as its candlestick renderer) */
   function bodyWidth(spacing, ratio) {
@@ -128,7 +101,7 @@
     if (!el) throw new Error('LOM.chart.mount needs an element');
 
     /* st.rows = the candles on screen (cents). st.all = every day incl. the live one. */
-    const st = { w: 0, h: 0, big: false, narrow: true, range: 'M', rows: [], all: [], sig: null, liveSig: '', lvSig: '', scale: [], axis: [], ticks: [], mask: '', lines: [], scaleTags: [], labels: [], last: null, dead: false, touching: false, hideTimer: 0, fontFlip: false };
+    const st = { w: 0, h: 0, big: false, narrow: true, range: 'M', rows: [], all: [], sig: null, liveSig: '', axis: [], ticks: [], mask: '', labels: [], last: null, dead: false, touching: false, hideTimer: 0, fontFlip: false };
 
     /* The wrapper takes the size the page's CSS gives `el`. The library's own element sits inside it, absolutely placed, so it can never push the page wider. */
     const wrap = document.createElement('div');
@@ -168,7 +141,6 @@
       handleScroll: { mouseWheel: false, pressedMouseMove: false, horzTouchDrag: false, vertTouchDrag: false },
       handleScale: { mouseWheel: false, pinch: false, axisPressedMouseMove: false, axisDoubleClickReset: false },
       kineticScroll: { touch: false, mouse: false },
-      hoveredSeriesOnTop: false, /* the average lines stay in front of the candles under the pointer */
       localization: {
         priceFormatter: p => p.toFixed(2),
         /* whole dollars when every tick is whole; a tick that would sit under a price label is left blank, as in the drawing */
@@ -180,12 +152,11 @@
       },
     });
 
-    /* Keep the scale at least $4 tall, and stretch it to a nearby support or resistance line so the player sees what is close. */
+    /* Keep the scale at least $4 tall, so a small day never looks like a crash. */
     const autoscale = base => {
       const b = base();
       if (!b || !b.priceRange) return b;
       let lo = b.priceRange.minValue, hi = b.priceRange.maxValue;
-      for (const v of st.scale) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
       if (hi - lo < 4) { const mid = (hi + lo) / 2; lo = mid - 2; hi = mid + 2; }
       return { priceRange: { minValue: lo, maxValue: hi }, margins: b.margins };
     };
@@ -195,8 +166,6 @@
       upColor: COL.up, downColor: COL.down, wickUpColor: COL.up, wickDownColor: COL.down, borderUpColor: COL.up, borderDownColor: COL.down,
       borderVisible: true, priceLineVisible: false, lastValueVisible: true, priceFormat: price, autoscaleInfoProvider: autoscale,
     });
-    const ma30 = chart.addSeries(LWC.LineSeries, { ...quiet, color: COL.ma30, lineWidth: 1, lineStyle: LWC.LineStyle.Dashed });
-    const ma7 = chart.addSeries(LWC.LineSeries, { ...quiet, color: COL.ma7, lineWidth: 2 });
     /* shown only before the first candle: one flat line at $100.00 */
     const flat = chart.addSeries(LWC.LineSeries, { ...quiet, color: COL.text, lineWidth: 2, lastValueVisible: true, autoscaleInfoProvider: autoscale });
     const scaleOf = () => (st.rows.length ? candle : flat);
@@ -260,9 +229,8 @@
             ctx.setLineDash([]);
           }
         });
-        /* taken already: the library's logo (bottom left) and the R and S tags at the right end of the level lines */
+        /* taken already: the library's logo (bottom left) */
         const taken = [{ x: 0, y: H - 34, w: 58, h: 34 }];
-        for (const v of st.scaleTags) { const ty = candle.priceToCoordinate(v); if (ty !== null) taken.push({ x: W - 30, y: ty - 11, w: 30, h: 22 }); }
         ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
         for (const L of st.labels) {
           const g = geo[L.i];
@@ -270,14 +238,15 @@
           const fs = L.cap ? 11 : st.big ? 12.5 : 10.5, th = fs + 3;
           ctx.font = `${L.cap ? 500 : 700} ${fs * vr}px ${FONT}`;
           const tw = ctx.measureText(L.text).width / hr;
-          const bx = Math.max(3, Math.min(W - tw - 3, g.x - tw / 2)) - 2;
+          /* under the bar and running right, or over it and running left: on a climb both of those are empty */
+          const fit = x => Math.max(3, Math.min(W - tw - 5, x)), R = fit(g.x - g.half), Lf = fit(g.x + g.half - tw), C = fit(g.x - tw / 2);
+          const tries = L.cap ? [[C, false]] : L.above ? [[Lf, true], [R, false], [R, true]] : [[R, false], [Lf, true], [Lf, false]];
           let spot = null;
-          for (const above of L.cap ? [false] : [L.above, !L.above]) {
-            const box = { x: bx, y: above ? g.top - 5 - th : g.bot + 5, w: tw + 4, h: th };
+          for (const [x, above] of tries) {
+            const box = { x: x - 2, y: above ? g.top - 5 - th : g.bot + 5, w: tw + 4, h: th };
             if (box.y < 1 || box.y + box.h > H - 1 || taken.some(t => hit(box, t))) continue;
-            const onCandle = geo.some((q, j) => q && j !== L.i && box.x < q.x + q.half && box.x + box.w > q.x - q.half && box.y < q.bot + 2 && box.y + box.h > q.top - 2);
-            if (!onCandle) { spot = box; break; }
-            if (!spot && !L.cap) spot = box; /* still readable over a neighbour, thanks to the dark edge around the letters */
+            if (geo.some(q => q && box.x < q.x + q.half && box.x + box.w > q.x - q.half && box.y < q.bot + 2 && box.y + box.h > q.top - 2)) continue;
+            spot = box; break;
           }
           if (!spot) continue;
           taken.push(spot);
@@ -335,31 +304,7 @@
       chart.timeScale().setVisibleLogicalRange({ from: -0.75, to: slots - 0.25 });
     }
 
-    function setLevels(levels, priceNow, lo, hi) {
-      const pick = st.rows.length ? pickLevels(levels, priceNow) : { res: [], sup: [] };
-      /* a line joins the scale when it is within reach of the candles on screen; a far one must not squash them */
-      const reach = Math.max(150, (hi - lo) * 0.6);
-      const scale = pick.res.concat(pick.sup).filter(v => v >= lo - reach && v <= hi + reach).map(dollars);
-      const shown = pick.res.concat(pick.sup).map(dollars);
-      /* price labels on the scale: today's price always, the levels' prices only where there is room for them */
-      st.axis = [dollars(priceNow)].concat(shown);
-      const sig = `${pick.res}|${pick.sup}|${scale}|${st.big}|${st.narrow}`;
-      if (sig !== st.lvSig) {
-        st.lvSig = sig; st.scale = scale; st.scaleTags = shown;
-        for (const l of st.lines) candle.removePriceLine(l);
-        const mk = (v, color, title) => candle.createPriceLine({
-          price: dollars(v), color, title, lineWidth: st.big ? 2 : 1, lineStyle: LWC.LineStyle.Dashed,
-          lineVisible: true, axisLabelVisible: true, axisLabelColor: color, axisLabelTextColor: '#04212a',
-        });
-        st.lines = pick.res.map(v => mk(v, COL.res, 'R')).concat(pick.sup.map(v => mk(v, COL.sup, 'S')));
-      }
-      refreshTicks();
-    }
-    function span(rows) {
-      let lo = Infinity, hi = -Infinity;
-      for (const r of rows) { if (r.l < lo) lo = r.l; if (r.h > hi) hi = r.h; }
-      return [lo, hi];
-    }
+    function setNow(priceNow) { st.axis = [dollars(priceNow)]; refreshTicks(); }
 
     function rebuild(d, range, candles, live) {
       const win = RANGES[range];
@@ -368,34 +313,31 @@
       if (!st.all.length) {
         /* before the opening day, or nothing saved yet */
         st.rows = [];
-        candle.setData([]); ma7.setData([]); ma30.setData([]); st.labels = [];
+        candle.setData([]); st.labels = [];
         const end = /^\d{4}-\d\d-\d\d$/.test(d.open || '') ? d.open : iso(new Date());
         const pts = []; for (let i = win.min - 1; i >= 0; i--) pts.push({ time: shift(end, -i), value: dollars(START) });
         flat.setData(pts);
-        setLevels(null, START, START, START);
+        setNow(START);
         setWindow();
         wrap.setAttribute('aria-label', `Price chart. Trading has not opened yet. The price starts at ${money(START)}.`);
         return;
       }
       flat.setData([]);
-      const a7 = smaMap(st.all, 7), a30 = smaMap(st.all, 30);
       const rows = (win.weekly ? weeklyRows(st.all) : st.all).slice(-win.n);
       st.rows = rows;
       candle.setData(rows.map(bar));
-      const line = m => rows.filter(r => m.has(r.end)).map(r => ({ time: r.date, value: dollars(m.get(r.end)) }));
-      ma7.setData(line(a7)); ma30.setData(line(a30));
-      /* small or weekly charts keep only the two that matter most */
-      let labels = [];
-      MARKS.slice(0, st.narrow || win.weekly ? 2 : 4).forEach((m, pri) => {
-        for (let i = rows.length - 1; i >= 0; i--) if (rows[i].ev.some(e => e && e.type === m.type)) labels.push({ i, pri, text: m.text, above: m.above, cap: false });
+      /* labels name finished work: the biggest moves on screen, newest first among equals. A frozen price says so. */
+      const names = d.names || {}, labels = [], inRow = r => st.all.filter(q => q.date >= r.date && q.date <= r.end && names[q.date]).map(q => names[q.date]).sort((a, b) => b.v - a.v)[0];
+      rows.forEach((r, i) => {
+        const m = r.live ? null : inRow(r);
+        if (m) labels.push({ i, v: m.v, text: brief(m.t, st.narrow ? 20 : 26), above: i % 2 === 0, cap: false });
+        else if (r.ev.some(e => e && e.type === 'halt')) labels.push({ i, v: 0, text: 'Frozen', above: false, cap: false });
       });
-      /* a small chart carries three labels, a big one ten (six on weekly candles): the newest ones, placed most important first */
-      const most = st.narrow ? 3 : win.weekly ? 6 : 10;
-      if (labels.length > most) labels = labels.sort((a, b) => b.i - a.i || a.pri - b.pri).slice(0, most).sort((a, b) => a.pri - b.pri || b.i - a.i);
+      labels.sort((a, b) => b.v - a.v || b.i - a.i).splice(st.narrow ? 4 : 7);   /* the ones with no free room are left out */
       if (st.big && !win.weekly) rows.forEach((r, i) => { if (r.kind === 'rest') labels.push({ i, text: 'rest', above: false, cap: true }); });
       st.labels = labels;
-      const lastRow = rows[rows.length - 1], [lo, hi] = span(rows);
-      setLevels(d.levels, lastRow.c, lo, hi);
+      const lastRow = rows[rows.length - 1];
+      setNow(lastRow.c);
       setWindow();
       wrap.setAttribute('aria-label', `Price chart, ${win.name}. Latest price ${money(lastRow.c)}.`);
     }
@@ -413,11 +355,7 @@
       }
       st.rows[st.rows.length - 1] = row;
       candle.update(bar(row));
-      const v7 = lastSma(st.all, 7), v30 = lastSma(st.all, 30);
-      if (v7 !== null) ma7.update({ time: row.date, value: dollars(v7) });
-      if (v30 !== null) ma30.update({ time: row.date, value: dollars(v30) });
-      const [lo, hi] = span(st.rows);
-      setLevels(d.levels, row.c, lo, hi);
+      setNow(row.c);
       const label = `Price chart, ${win.name}. Latest price ${money(row.c)}.`;
       if (wrap.getAttribute('aria-label') !== label) wrap.setAttribute('aria-label', label);
     }
@@ -430,7 +368,7 @@
       const candles = Array.isArray(d.candles) ? d.candles : [];
       const last = candles[candles.length - 1];
       const live = d.live && Number.isFinite(d.live.c) && Number.isFinite(d.live.o) && d.live.date && (!last || d.live.date >= last.date) ? d.live : null;
-      const sig = `${range}|${d.open || ''}|${fingerprint(candles)}|${live ? live.date : ''}|${st.narrow}|${st.big}`;
+      const sig = `${range}|${d.open || ''}|${fingerprint(candles)}|${live ? live.date : ''}|${st.narrow}|${st.big}|${Object.entries(d.names || {}).map(([k, m]) => k + m.t + m.v).join()}`;
       const liveSig = live ? `${live.o},${live.h},${live.l},${live.c}` : '';
       if (sig !== st.sig) {
         st.sig = sig; st.liveSig = liveSig;
@@ -438,9 +376,6 @@
       } else if (live && liveSig !== st.liveSig) {
         st.liveSig = liveSig;
         patchLive(d, live);
-      } else if (st.rows.length) {
-        const [lo, hi] = span(st.rows);
-        setLevels(d.levels, st.rows[st.rows.length - 1].c, lo, hi);
       }
     }
 
@@ -457,7 +392,6 @@
       if (big !== st.big || narrow !== st.narrow) {
         st.big = big; st.narrow = narrow;
         chart.applyOptions({ layout: { fontSize: big ? 13 : 11 } });
-        ma7.applyOptions({ lineWidth: big ? 3 : 2 }); ma30.applyOptions({ lineWidth: big ? 2 : 1 });
         if (st.last) { st.sig = null; update(st.last); return; }
       }
       setWindow();
@@ -472,7 +406,7 @@
     if (fonts && fonts.addEventListener) fonts.addEventListener('loadingdone', refont);
 
     resize();
-    update({ candles: [], live: null, levels: null, range: 'M' });
+    update({ candles: [], live: null, range: 'M' });
     st.last = null;
 
     function destroy() {

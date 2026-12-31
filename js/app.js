@@ -9,18 +9,15 @@
   const { util, engine, deal, model, store } = LOM;
   const $ = s => document.querySelector(s), esc = util.esc, fmt = util.fmt, signed = util.fmtSigned;
   const D0 = JSON.parse($('#map').textContent);
-  const CAT = 50, SWEEP = 50, SHORT = 75;   /* the engine's bonuses and charge, for the words only */
+  const { CAT, THREE, BACK, EMPTY } = engine;   /* the bonuses and the one charge, for the words only */
   const LIGHTS = 'me-lights';
   const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const num = n => NUM[n] ?? String(n);
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const count = o => Object.keys(o || {}).length;
-  const asc = (a, b) => a - b;
   const SIZE = { ten: '10 min', normal: 'Normal', free: 'Free day' };
   const SIZE_IS = { ten: 'a ten-minute day', normal: 'a normal day', free: 'a free day' };
   const CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
-  /* one move done and nothing else: what the engine pays for it is the buy-the-dip amount */
-  const ONE = { kind: 'normal', deal: [{ side: 'P', v: 0, cat: false, done: true }], extras: [], quota: { P: 0, M: 0 } };
 
   const get = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch (e) { return v; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* kept for this visit only */ } };
@@ -149,8 +146,8 @@
     return { size, list: r.deal.map(x => ({ ...(M.move(x.id) || { id: x.id, t: x.id, min: 0 }), side: x.side, v: x.v, cat: x.cat, done: x.side === 'P' && M.isDone(x.id) })) };
   }
   const todayList = () => (M.preMarket ? preview().list : M.dealt);
-  /* the buy-the-dip amount waiting for the first move of the day, or 0 */
-  const dipDue = () => (M.live && !M.live.earned && M.doc && fresh() ? engine.live(M.run.state, ONE).earned : 0);
+  /* the comeback amount waiting for the first move after an empty day, or 0 */
+  const backDue = () => (M.live ? M.live.back : 0);
   /* open dealt moves, the ones put off with "Not now" last */
   function queue(not) {
     const L = todayList().filter(x => !x.done && x.id !== not && !(M.preMarket && x.side === 'M'));
@@ -161,54 +158,43 @@
   function statusHTML() {
     if (M.status === 'premarket') return `Trading opens ${esc(util.nice(M.open))}. The price starts at <b>${fmt(M.price)}</b>.`;
     if (M.status === 'rest') return `${M.doc && M.doc.rest === 'sick' ? 'Sick day' : 'Rest day'}. The price holds at <b>${fmt(M.price)}</b>.`;
-    if (M.status === 'halted') return `Trading is halted. The price is frozen at <b>${fmt(M.price)}</b> until one move is done.`;
-    const L = M.live, n = M.dealt.length, open = M.dealt.filter(x => !x.done).length, ath = M.run.state.ath, s = [];
-    const res = M.levels.res.filter(x => x >= L.price).sort(asc);
-    if (res.length) s.push(res[0] === L.price ? `At resistance, ${fmt(res[0])}.` : `${fmt(res[0] - L.price)} under resistance at ${fmt(res[0])}.`);
-    else if (L.price > ath) s.push(`${fmt(L.price - ath)} above the old high of ${fmt(ath)}.`);
-    else if (L.price === ath) s.push(`At the all-time high, ${fmt(ath)}.`);
-    else s.push(`${fmt(ath - L.price)} under the high of ${fmt(ath)}.`);
-    if (!n) s.push(`Stop here: <b>${fmt(L.stopHere)}</b>.`);
-    else if (!open) s.push(`${n === 1 ? 'The one move is' : n === 2 ? 'Both are' : `All ${num(n)} are`} done. Tonight closes at <b>${fmt(L.finishAll)}</b>.`);
-    else {
-      const through = M.levels.res.filter(x => L.finishAll > x).length;
-      s.push(`${n === 1 ? 'Finish it' : n === 2 ? 'Finish both' : `Finish all ${num(n)}`}: <b>${fmt(L.finishAll)}</b>${through === 2 ? ', through both lines' : through === 1 ? ', through resistance' : through > 2 ? ', through every line' : ''}. Stop here: <b>${fmt(L.stopHere)}</b>.`);
-    }
-    return s.join(' ');
+    if (M.status === 'halted') return `The price is frozen at <b>${fmt(M.price)}</b> until one move is done.`;
+    const L = M.live, n = M.dealt.length, open = M.dealt.filter(x => !x.done).length, any = L.price !== L.o;
+    if (n && !open) return `${allDone(n)} done. Tonight closes at <b>${fmt(L.finishAll)}</b>.`;
+    const first = any ? '' : `Stop now: <b>${fmt(L.stopHere)}</b>. `;
+    if (L.threeDone) return `The daily three is done.${n > 3 ? ` All ${num(n)}: <b>${fmt(L.finishAll)}</b>.` : ''}`;
+    return `${first || 'Yours to keep tonight. '}Daily three: <b>${fmt(L.three)}</b>.`;
   }
+  const allDone = n => (n === 1 ? 'The one move is' : n === 2 ? 'Both are' : `All ${num(n)} are`);
 
+  /* the daily three, as three marks, and the rules in one breath */
   function closeHTML() {
-    if (!M.live || M.status === 'premarket' || M.status === 'rest') return '';
-    const L = M.live, n = M.dealt.length, open = M.dealt.filter(x => !x.done).length, s = [];
-    if (M.status === 'halted') s.push(`Nothing is charged while trading is halted, so stopping here leaves the price at <b>${fmt(L.stopHere)}</b>.`);
-    else if (n && !open) s.push(`${n === 1 ? 'The one move is' : n === 2 ? 'Both are' : `All ${num(n)} are`} done. Tonight closes at <b>${fmt(L.finishAll)}</b>.`);
-    else s.push(`Stop here and tonight closes at <b>${fmt(L.stopHere)}</b>.`);
-    if (n && open) s.push(`${n === 1 ? 'Finish the move' : n === 2 ? 'Finish both' : `Finish all ${num(n)}`} and it closes at <b>${fmt(L.finishAll)}</b>.`);
-    /* the phone's header already gives those two numbers when the day is open and unfinished: there the box keeps to the daily three */
-    const twice = M.status === 'open' && n && open, lead = s.splice(0).join(' ');
-    const need = [];
-    if (L.shortP) need.push(`${num(L.shortP)} more project ${L.shortP === 1 ? 'move' : 'moves'}`);
-    if (L.shortM) need.push(`${num(L.shortM)} more Me ${L.shortM === 1 ? 'move' : 'moves'}`);
-    if (M.status === 'halted') s.push('Once one move is done, the daily three counts again.');
-    else if (need.length) s.push(`${cap(need.join(' and '))} ${L.shortP + L.shortM === 1 ? 'completes' : 'complete'} the daily three, so nothing gets charged.`);
-    else s.push('The daily three is done, so nothing gets charged.');
-    if (n >= 5 && open) s.push(`A clean sweep adds ${fmt(SWEEP)}.`);
-    return `<b class="ct">At tonight’s close</b>${twice ? `<span class="lg">${lead} </span>` : lead + ' '}${s.join(' ')}`;
+    if (M.status === 'rest') return '';
+    const L = M.live, q = M.doc && M.doc.quota ? M.doc.quota : { P: 2, M: 1 }, shortP = L ? L.shortP : q.P, shortM = L ? L.shortM : q.M;
+    const mark = (on, w) => `<li class="${on ? 'y' : ''}"><i>${CK}</i>${w}<span class="sr">${on ? ', done' : ', open'}</span></li>`;
+    const marks = [...Array(q.P)].map((_, i) => mark(i < q.P - shortP, 'Project')).concat([...Array(q.M)].map((_, i) => mark(i < q.M - shortM, 'Me')));
+    return `<b class="ct">The daily three</b><ul class="three">${marks.join('')}</ul>`
+      + `<p>${L && L.threeDone ? `Done, and ${fmt(THREE)} is added.` : `Finish these and the day adds ${fmt(THREE)}.`} Every move you finish is yours to keep. Only a day with nothing done costs, and it costs ${fmt(EMPTY)}.</p>`;
   }
 
   function bannerHTML() {
-    if (M.status === 'premarket') return `<div class="ban pre"><p><b>Trading opens ${esc(util.nice(M.open))}.</b> Until then a tick grows your skills and your run, and the price waits.</p>${openAsk ? `<p>From today the price moves: a short day costs, and this can’t be put back to ${esc(util.nice(M.src.D.game.open))}. What you ticked today is paid.</p><button type="button" data-open="yes">Open it today</button> <button type="button" class="quiet" data-open="no">Wait for opening day</button>` : '<button type="button" data-open="ask">Open trading today</button>'}</div>`;
+    if (M.status === 'premarket') return `<div class="ban pre"><p><b>Trading opens ${esc(util.nice(M.open))}.</b> Until then a tick grows your skills and your run, and the price waits.</p>${openAsk ? `<p>From today the price moves, a day with nothing done costs ${fmt(EMPTY)}, and this can’t be put back to ${esc(util.nice(M.src.D.game.open))}. What you ticked today is paid.</p><button type="button" data-open="yes">Open it today</button> <button type="button" class="quiet" data-open="no">Wait for opening day</button>` : '<button type="button" data-open="ask">Open trading today</button>'}</div>`;
     if (M.status === 'rest') {
       const sick = M.doc && M.doc.rest === 'sick';
       return `<div class="calm"><p class="big">${sick ? 'Sick day' : 'Rest day'}. The price holds at ${fmt(M.price)}.</p><p>${sick ? 'Looking after yourself is the whole of today.' : 'This one was planned.'} Nothing is charged and your run is safe. The list comes back tomorrow.</p></div>`;
     }
-    if (M.status === 'halted') return '<div class="ban halt"><p><b>Trading is halted.</b> One move starts it again.</p></div>';
-    if (M.alert) {
-      const a = M.alert, f = a.fix;
-      const what = a.line === 'P' ? 'The Projects line has closed red two days in a row.' : a.line === 'M' ? 'The Me line has closed red two days in a row.' : 'The price has closed red two days in a row.';
-      return `<div class="ban alert"><p><b>${what}</b>${a.risk != null ? ` Support at ${fmt(a.risk)} is at risk.` : ''}${f ? ` The smallest move that fixes it: ${esc(title(f))}${f.min ? ', ' + mins(f.min) : ''}.` : ''}</p>${f ? `<button type="button" data-focus="${esc(f.id)}">Do it now</button>` : ''}</div>`;
-    }
+    if (M.back) return backHTML(M.back);
     return '';
+  }
+
+  /* the one card after a day with nothing done: what is still yours, one small move, and a rest day if that is what it was */
+  function backHTML(b) {
+    const f = b.fix, one = b.days === 1, yest = b.lastEmpty === util.shift(M.today, -1);
+    const head = b.frozen ? 'Welcome back. The price waited for you.' : one ? `${yest ? 'Yesterday' : util.nice(b.lastEmpty).split(',')[0]} had no moves.` : `The last ${num(b.days)} days had no moves.`;
+    const won = M.stat().W.length, kept = `You still have ${fmt(M.price)}${won ? ` and ${won} finished ${won === 1 ? 'thing' : 'things'}` : ''}.${b.frozen ? ' It stopped falling after two days.' : ''}`;
+    const day = b.repair && (b.repair === util.shift(M.today, -1) ? 'yesterday' : util.nice(b.repair).split(',')[0]);
+    return `<div class="ban back"><p><b>${head}</b> ${kept} Your first move today pays ${fmt(b.pays)} extra.${f ? ` A small one to start${f.min ? `, ${mins(f.min)}` : ''}: “${esc(title(f))}”` : ''}</p>`
+      + `<span class="bb">${f ? `<button type="button" data-focus="${esc(f.id)}">Start with it</button>` : ''}${b.repair ? `<button type="button" class="quiet" data-repair>Use a rest day for ${esc(day)}</button>` : ''}</span></div>`;
   }
 
   /* ---- one row of a list ---- */
@@ -221,11 +207,11 @@
     const g = goalOf(m);
     return bits.join(' · ') + (g && g.t ? `<span class="goal"> · Goal: ${esc(g.t)}</span>` : '');
   }
-  /* o: {dip: cents, locked: reason the tick is not open, plain: no catalyst bonus (an extra)} */
+  /* o: {locked: reason the tick is not open, plain: no catalyst bonus (an extra)} */
   function rowHTML(m, o) {
     o = o || {};
     const done = !!m.done, t = title(m), pays = m.v + (m.cat && !o.plain ? CAT : 0), paid = done && !M.preMarket && M.status !== 'rest';
-    const tags = (m.cat && !o.plain ? '<span class="cat">Catalyst</span>' : '') + (o.dip ? `<span class="dip">Buy the dip ${signed(o.dip)}</span>` : '');
+    const tags = (m.cat && !o.plain ? '<span class="cat">Catalyst</span>' : '');
     const unset = m.id === LIGHTS && !M.settings.lightsOut && !done;
     return `<li class="mv${done ? ' done' : ''}"><button type="button" class="tick" data-tick="${esc(m.id)}" aria-pressed="${done}" aria-label="${done ? 'Undo' : 'Mark done'}: ${esc(t)}"${o.locked && !done ? ' disabled' : ''}><i>${CK}</i></button>`
       + `<button type="button" class="mb" data-focus="${esc(m.id)}"><span><span class="mt">${tags}${esc(t)}</span><span class="mm">${metaHTML(m, done)}</span></span><b class="pr${paid ? ' up' : ''}">${paid ? '+' : ''}${fmt(pays)}</b></button>`
@@ -251,11 +237,19 @@
   function paintChart() {
     if (!api && LOM.chart) { try { api = LOM.chart.mount($('#chart')); } catch (e) { console.error(e); } }
     const L = M.live, live = L ? { date: M.today, o: L.o, c: L.price, h: Math.max(L.o, L.price), l: Math.min(L.o, L.price) } : null;
-    if (api) api.update({ candles: M.candles, live, levels: M.levels, range, open: M.open });
+    if (api) api.update({ candles: M.candles, live, names: finishedNames(), range, open: M.open });
     document.querySelectorAll('.rng [data-range]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.range === range)));
-    const p = M.price, res = M.levels.res.filter(x => x >= p).sort(asc).slice(0, 2), sup = M.levels.sup.filter(x => x < p).sort(asc).slice(-1), days = M.candles.length + (live ? 1 : 0);
-    html($('#key'), (res.length ? `<span class="res">Resistance ${res.map(fmt).join(', ')}</span>` : '') + (sup.length ? `<span class="sup">Support ${fmt(sup[0])}</span>` : '')
-      + `<span class="avg">7-day <span class="smo">avg</span><span class="lg">average${days < 7 ? ' starts on day 7' : ''}</span></span><span class="a30">${days < 30 ? '30-day average starts on day 30' : '30-day average'}</span>`);
+  }
+
+  /* the biggest thing finished each day, by date, for the labels on the chart */
+  function finishedNames() {
+    const out = {}, days = M.src.days;
+    for (const c of M.candles) {
+      const d = days[c.date]; if (!d || !c.n) continue;
+      const L = [...(d.deal || []).filter(x => d.done && d.done[x.id]), ...Object.entries(d.extra || {}).map(([id, x]) => ({ id, side: x.side, v: x.v }))].sort((a, b) => (a.side === 'M' ? 1 : 0) - (b.side === 'M' ? 1 : 0) || b.v - a.v);   /* a project move names the day before a Me move does */
+      const m = L.length && M.move(L[0].id); if (m) out[c.date] = { t: m.t, v: L[0].v };
+    }
+    return out;
   }
 
   function spark(vals, col) {
@@ -265,55 +259,14 @@
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path stroke="${col}" d="${d}"/></svg>`;
   }
   function paintLines() {
-    const C = M.candles, st = M.run.state, L = M.live, doc = M.doc, e = { P: 0, M: 0 };
-    if (L && doc) {
-      doc.deal.forEach(x => { if (doc.done[x.id]) e[x.side] += x.v + (x.cat ? CAT : 0); });
-      Object.values(doc.extra).forEach(x => { e[x.side] += x.v; });
-      const dip = L.earned - e.P - e.M;   /* buy the dip, split as the engine splits it */
-      e.P += Math.ceil(dip / 2); e.M += Math.floor(dip / 2);
-    }
+    const C = M.candles, st = M.run.state, L = M.live, e = L ? { P: L.dP, M: L.dM } : { P: 0, M: 0 };
     const card = (name, k, col) => {
-      const now = st[k] + e[k], d = e[k]; lineNow[k] = { now, d };
+      const now = st[k] + e[k], d = e[k];
       const vals = [...C.map(c => c[k]), ...(L || !C.length ? [now] : [])], five = C.slice(-5), ups = five.filter(c => c['d' + k] > 0).length;
       return `<div class="lc"><span><small>${name} line${five.length ? `<span class="lg"> · up ${ups} of the last ${five.length === 1 ? 'day' : five.length + ' days'}</span>` : ''}</small>`
         + `<b>${fmt(now)}${d > 0 ? ` <span class="d up"><i class="tri" aria-hidden="true"></i><span class="amt">${fmt(d)}</span><span class="sr"> up ${fmt(d)} today</span></span>` : ''}</b></span>${spark(vals, col)}</div>`;
     };
     html($('#lines'), card('Projects', 'P', 'var(--fill)') + card('Me', 'M', 'var(--me)'));
-    paintTape();
-  }
-
-  /* the tape under the name: the same true numbers as the rest of the board, in one line. It runs once when the
-     page opens and then rests; a tap stops it. Nothing on it is news to a screen reader, so it is hidden from one. */
-  const lineNow = { P: { now: 5000, d: 0 }, M: { now: 5000, d: 0 } };
-  let tapeKey = '';
-  function paintTape() {
-    const el = $('#tape'); if (!el) return;
-    const n2 = c => (c / 100).toFixed(2), items = [];
-    const it = (k, v, d) => items.push(`<span class="it">${esc(k)}${v == null ? '' : `<b>${esc(v)}</b>`}${d ? `<span class="${d > 0 ? 'up' : 'dn'}"><i class="tri${d > 0 ? '' : ' down'}"></i>${n2(Math.abs(d))}</span>` : ''}</span>`);
-    const s = M.stat(), C = M.candles, last = C[C.length - 1], st = M.run.state, price = M.price;
-    if (M.status === 'premarket') {
-      it('Opens ' + util.nice(M.open)); it('Listing price', '100.00');
-      it('Projects', n2(lineNow.P.now)); it('Me', n2(lineNow.M.now));
-      it(`${D0.fams.flatMap(f => f.ps).length} projects on the map`);
-      it(`${D0.tasks.filter(t => !M.isDone(t.id)).length} moves open`);
-    } else {
-      if (M.status === 'halted') it('Trading halted');
-      if (M.status === 'rest') it('Rest day');
-      if (last) it('Last close', n2(last.c), last.chg);
-      it('Projects', n2(lineNow.P.now), lineNow.P.d); it('Me', n2(lineNow.M.now), lineNow.M.d);
-      const res = st.res.filter(x => x >= price), sup = st.sup.filter(x => x < price);
-      if (res.length) it('Resistance', n2(Math.min(...res)));
-      if (sup.length) it('Support', n2(Math.max(...sup)));
-      const avg = engine.sma(C, 7); if (avg.length) it('7-day average', n2(avg[avg.length - 1].value));
-      it('All-time high', n2(st.ath));
-      it(`Day ${util.days(M.open, M.today) + 1}`);
-    }
-    if (s.run) it(`${s.run}-day run`);
-    const key = items.join('');
-    if (key === tapeKey) return;
-    if (tapeKey) el.classList.add('stop');   /* only the first drawing runs; a later change swaps the numbers in place */
-    tapeKey = key;
-    html(el, `<span class="run">${key}${key}</span>`);
   }
 
   function paintMoves() {
@@ -326,9 +279,8 @@
     seg.setAttribute('aria-label', canSize ? 'How big today is' : `Today is ${SIZE_IS[size]}. The size is set once the first move is ticked.`);
     seg.querySelectorAll('[data-size]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.size === size)); b.disabled = !canSize; });
     html($('#banner'), bannerHTML());
-    const dip = dipDue(), first = L.findIndex(x => !x.done);
     html($('#list'), rest ? '' : !ready && !pre && !M.doc ? '<li class="wait">Getting today’s list.</li>'
-      : L.map((m, i) => rowHTML(m, { dip: i === first ? dip : 0, locked: pre && m.side === 'M' })).join(''));
+      : L.map(m => rowHTML(m, { locked: pre && m.side === 'M' })).join(''));
     let after = '';
     if (!rest) {
       after += '<button type="button" class="pill" id="one">One more</button>';
@@ -398,12 +350,12 @@
     if (fx && !held) { cheer({ fx }, $('#price')); fx = null; }
     return true;
   }
-  /* what the tick did to tonight's close, if it stopped here: a breakout or a clean sweep that was not there before */
+  /* what the tick changed for today: the daily three completed, or a price above the old high after a fall */
   function priceFx(c0) {
     const c1 = closeNow(); if (!c1) return null;
-    const a = c0.candle.ev, b = c1.candle.ev, br = b.filter(e => e.type === 'breakout' && !a.some(x => x.type === 'breakout' && x.level === e.level)).map(e => e.level);
-    const sweep = b.some(e => e.type === 'sweep') && !a.some(e => e.type === 'sweep');
-    return br.length || sweep ? { breakout: br.length ? Math.max(...br) : null, sweep } : null;
+    const now = t => c1.candle.ev.some(e => e.type === t) && !c0.candle.ev.some(e => e.type === t);
+    const three = now('three'), high = now('newHigh');
+    return three || high ? { three, high: high ? M.run.state.ath : null } : null;
   }
   const need = n => model.need(n), lvl = x => model.lvl(x), frac = x => x / need(lvl(x) + 1) * 100;
   function gain(id, b) {
@@ -423,10 +375,10 @@
     if (!isOn(id) || was) return { on: false };
     return { on: true, id, dp: M.price - p0, fx: f, ...(gain(id, s0) || {}) };
   }
-  /* the toast, the chime, and confetti only for a breakout, a clean sweep or a level-up */
+  /* the toast, the chime, and confetti only for the daily three, a new high or a level-up */
   function cheer(w, el) {
     const f = w.fx, big = !!(w.up || f);
-    say(f && f.breakout ? `Breakout above ${fmt(f.breakout)} if tonight’s close holds.` : f && f.sweep ? `Clean sweep. Tonight’s close adds ${fmt(SWEEP)}.` : w.up ? `Level ${w.n}: ${w.s}` : [w.dp > 0 ? signed(w.dp) : '', w.p ? `+${w.p} ${w.s}` : ''].filter(Boolean).join(' and ') || 'Done');
+    say(f && f.three ? `The daily three is done. ${signed(THREE)} added.` : f && f.high ? `Back above your old high of ${fmt(f.high)}.` : w.up ? `Level ${w.n}: ${w.s}` : [w.dp > 0 ? signed(w.dp) : '', w.p ? `+${w.p} ${w.s}` : ''].filter(Boolean).join(' and ') || 'Done');
     if (big) burst(el, true);
     chime(big);
   }
@@ -470,18 +422,18 @@
     const undo = last && last !== cur && M.move(last) ? `<button type="button" class="un" data-undo="${esc(last)}">Undo “${esc(title(M.move(last)))}”</button>` : '';
     if (!m) { html($('#fb'), `<div class="x"><span></span>${close}</div><h2 id="fh">Nothing left here</h2><p class="w">Every move on today’s list is done.</p>${undo}<div class="act one"><button type="button" class="no" data-close>That’s enough</button></div>`); return; }
     const kind = M.kindOf(m.id), on = isOn(m.id), dealt = isDealt(m.id), row = todayList().find(x => x.id === m.id), cat = !!(row && row.cat), g = goalOf(m), it = M.item(m.id);
-    const dip = row && !row.done && todayList().find(x => !x.done) === row ? dipDue() : 0;
+    const back = row && !row.done && !on ? backDue() : 0;
     const head = kind === 'ms' ? `Milestone · ${esc(m.p)}` : kind === 'me' ? `Me · ${esc(m.p)}${m.min ? ' · ' + util.len(m.min) : ''}` : `${esc(m.p)}${m.min ? ' · ' + util.len(m.min) : ''}`;
     const lights = m.id === LIGHTS ? (M.settings.lightsOut ? `<p class="meta">Your time is ${clock(M.settings.lightsOut)}.</p>` : '<p class="meta">The time is yours to set.</p>') : '';
     const pays = m.v + (cat ? CAT : 0);
     const money = M.preMarket ? `The price opens ${esc(monthDay(M.open))}. Until then this grows your skill and your run.`
       : M.status === 'rest' ? 'The price holds today. This still grows your skill.'
-        : `Pays ${fmt(pays)}${cat ? ', with the catalyst' : ''}${dip ? `, and wins back ${fmt(dip)} of the dip` : ''}.`;
+        : `Pays ${fmt(pays)}${cat ? ', with the catalyst' : ''}${back ? `, and ${fmt(back)} extra as your first move back` : ''}.`;
     const blocked = on ? '' : kind === 'me' && M.preMarket ? 'Me moves count from opening day.' : kind === 'me' && !dealt && M.meExtraUsed ? 'One extra Me move a day, and today’s is used.' : '';
     const canSwap = dealt && !on && M.doc && !M.doc.rest;
     html($('#fb'), `<div class="x"><span>${head}</span>${close}</div>`
       + `<h2 id="fh">${esc(title(m))}</h2>`
-      + (cat || dip ? `<p>${cat ? '<span class="tag">Catalyst</span>' : ''}${dip ? '<span class="tag g">Buy the dip</span>' : ''}</p>` : '')
+      + (cat ? '<p><span class="tag">Catalyst</span></p>' : '')
       + (m.w ? `<p class="w">${esc(m.w)}</p>` : '') + lights
       + (m.say ? `<div class="say"><small>${esc(m.to || '')}</small>${esc(m.say)}</div>` : '')
       + `<div class="row">${linksHTML(m)}${m.id === LIGHTS && !M.settings.lightsOut ? '<button type="button" class="lt" data-drawer="me">Set your time in Me</button>' : ''}${canSwap && M.doc.swaps < 1 ? `<button type="button" class="lt" data-swap="${esc(m.id)}">Swap it</button>` : ''}</div>`
@@ -495,13 +447,13 @@
   }
   function paintReward(id, w) {
     const m = M.move(id), q = queue(id)[0], f = w.fx, L = M.live;
-    const headline = w.up ? `<span class="lv">Level ${w.n}</span>` : f && f.breakout ? 'Breakout' : f && f.sweep ? 'Clean sweep' : 'Done';
+    const headline = w.up ? `<span class="lv">Level ${w.n}</span>` : f && f.three ? 'The daily three' : f && f.high ? 'A new high' : 'Done';
     const more = [];
     if (w.p) more.push(`${w.left} points to level ${w.n + 1}.`);
     if (w.newDay && w.run > 1) more.push(`That’s ${w.run} days in your run.`); else if (w.newDay && w.run === 1) more.push('Your run starts today.');
     if (w.bd && w.bd.length) more.push(`New badge: ${w.bd.join(', ')}.`);
-    if (f && f.breakout) more.push(`Tonight’s close is above ${fmt(f.breakout)} if you stop here, and that line turns into support.`);
-    if (f && f.sweep) more.push(`Every move dealt today is done. The close adds ${fmt(SWEEP)}.`);
+    if (f && f.three) more.push(`That’s two project moves and one for you, so the day adds ${fmt(THREE)}.`);
+    if (f && f.high) more.push(`You’re back above your old high of ${fmt(f.high)}.`);
     html($('#fb'), `<div class="x"><span>${esc(title(m))}</span><button type="button" data-close>Close</button></div><div class="rw"><div class="big">${CK}</div><h2 id="fh">${headline}</h2>`
       + `<p class="pt">${w.dp > 0 && L ? `${signed(w.dp)} on the price, now ${fmt(L.price)}.` : ''}${w.dp > 0 && L && w.p ? '<br>' : ''}${w.p ? `+${w.p} ${esc(w.s)}` : ''}</p>`
       + (w.p ? `<div class="bar"><i style="width:${w.from}%"></i></div>` : '') + `<p class="w">${more.join(' ')}</p></div>`
@@ -531,37 +483,28 @@
     if (M.status === 'rest') h += `<p class="w">${doc && doc.rest === 'sick' ? 'Sick day' : 'Rest day'}. Today closes flat at <b>${fmt(c.c)}</b>.</p>`;
     else {
       const nd = doc ? doc.deal.filter(d => doc.done[d.id]).length : 0;
-      const dir = c.chg > 0 ? `up ${fmt(c.chg)} from` : c.chg < 0 ? `down ${fmt(-c.chg)} from` : 'level with';
-      const shape = c.kind === 'halt' ? 'A flat grey bar: trading is halted.' : `${c.chg > 0 ? 'A green candle' : c.chg < 0 ? 'A red candle' : 'A flat candle'}, with ${nd === c.of && c.of ? (c.of === 1 ? 'the one move' : c.of === 2 ? 'both moves' : `all ${num(c.of)} moves`) : `${num(nd)} of ${num(c.of)} dealt moves`} done${c.n > nd ? ` and ${num(c.n - nd)} more besides` : ''}.`;
-      h += `<p class="w">Stop here and today closes at <b>${fmt(c.c)}</b>, ${dir} the open at ${fmt(c.o)}. ${shape}</p>`;
+      const how = c.n ? `up ${fmt(c.chg)}` : c.chg < 0 ? `down ${fmt(-c.chg)}` : 'level with the open';
+      h += `<p class="w">${c.n ? 'Today closes at' : 'Stop here and today closes at'} <b>${fmt(c.c)}</b>, ${how}. ${c.n ? `${cap(num(nd))} of ${num(c.of)} dealt moves done${c.n > nd ? ` and ${num(c.n - nd)} more besides` : ''}.` : ''}</p>`;
       h += `<p class="sm">The day closes by itself at ${$('#closes').textContent}. Anything you finish before then still counts.</p>`;
       const rows = [], notes = [], ev = t => c.ev.filter(e => e.type === t);
       if (doc) {
         doc.deal.forEach(d => { if (doc.done[d.id]) { const m = M.move(d.id) || { t: d.id }; rows.push([`${esc(title(m))}${d.cat ? ', the catalyst' : ''}`, d.v + (d.cat ? CAT : 0)]); } });
         Object.entries(doc.extra).forEach(([id, e]) => { const m = M.move(id) || { t: id }; rows.push([`${esc(title(m))}, one more`, e.v]); });
       }
-      ev('dip').forEach(e => rows.push(['Buy the dip', e.amt]));
-      ev('sweep').forEach(() => rows.push(['Clean sweep', SWEEP]));
-      ev('paid').forEach(e => rows.push(['Held back earlier, paid today', e.amt]));
-      if (c.kind !== 'halt' && L) {
-        if (L.shortP) rows.push([`${cap(num(L.shortP))} project ${L.shortP === 1 ? 'move' : 'moves'} short of the daily three`, -SHORT * L.shortP]);
-        if (L.shortM) rows.push([`${cap(num(L.shortM))} Me ${L.shortM === 1 ? 'move' : 'moves'} short of the daily three`, -SHORT * L.shortM]);
-      }
-      ev('rejected').forEach(e => notes.push(`Rejected at ${fmt(e.level)}, because ${e.weak === 'M' ? 'Me' : 'Projects'} closed red.${e.held ? ` ${fmt(e.held)} is held back and paid the first day both lines close flat or green.` : ''}`));
-      ev('supportHeld').forEach(e => notes.push(`Support at ${fmt(e.level)} held. The wick shows the fall would have reached ${fmt(c.l)}.`));
-      ev('supportBroke').forEach(e => notes.push(`Support at ${fmt(e.level)} broke.`));
-      ev('breakout').forEach(e => notes.push(`Breakout above ${fmt(e.level)}. That line is support now.`));
-      ev('newHigh').forEach(() => notes.push('A new all-time high.'));
-      ev('halt').forEach(() => notes.push('A third day in a row with nothing done halts trading. The price freezes, and one move starts it again.'));
-      ev('resume').forEach(() => notes.push('Trading resumed today.'));
-      if (c.kind === 'halt' && !ev('halt').length) notes.push('Trading stays halted, so nothing is charged. One move starts it again.');
+      ev('three').forEach(e => rows.push(['The daily three', e.amt]));
+      ev('back').forEach(e => rows.push(['First move back', e.amt]));
+      ev('empty').forEach(e => rows.push(['Nothing done yet', -e.amt]));
+      ev('newHigh').forEach(e => notes.push(`A new high, above ${fmt(e.level)}.`));
+      ev('halt').forEach(() => notes.push('A third day in a row with nothing done freezes the price. One move starts it again.'));
+      ev('resume').forEach(() => notes.push('The price is moving again.'));
+      if (c.kind === 'halt' && !ev('halt').length) notes.push('The price stays frozen, so nothing is charged. One move starts it again.');
       h += '<h3>What moved the price</h3><ul class="led">' + (rows.length || notes.length ? '' : '<li class="n">Nothing has moved it yet.</li>')
         + rows.map(r => `<li><span>${r[0]}</span><b class="${r[1] < 0 ? 'dn' : 'up'}">${signed(r[1])}</b></li>`).join('') + notes.map(n => `<li class="n">${n}</li>`).join('') + '</ul>';
     }
-    const o2 = st.P + st.M, res = st.res.filter(v => v >= o2).sort(asc).slice(0, 2), sup = st.sup.filter(v => v < o2).sort(asc).slice(-1), dip = engine.live(st, ONE).earned, bank = st.bank.P + st.bank.M;
+    const o2 = st.P + st.M;
     const plan = M.settings.plan[M.tomorrow] || {}, resting = plan.rest === 'planned', size = SIZE[plan.size] ? plan.size : deal.defaultSize(M.tomorrow, M.settings), left = M.restLeftFor(M.tomorrow);
     const wk = util.weekStart(M.tomorrow) === util.weekStart(M.today) ? 'this week' : 'next week';
-    h += `<h3>Tomorrow</h3><p class="w">${resting ? 'Tomorrow is a rest day, so the price holds at' : 'Tomorrow opens at'} <b>${fmt(o2)}</b>.${res.length ? ` Resistance is at ${res.map(fmt).join(' and ')}.` : ''}${sup.length ? ` Support is at ${fmt(sup[0])}.` : ''}${dip ? ` After a red close, the next first move wins back ${fmt(dip)}.` : ''}${bank ? ` ${fmt(bank)} is held back for the first day both lines close flat or green.` : ''}</p>`;
+    h += `<h3>Tomorrow</h3><p class="w">${resting ? 'Tomorrow is a rest day, so the price holds at' : 'Tomorrow opens at'} <b>${fmt(o2)}</b>.${st.zero && !resting ? ` The first move back pays ${fmt(BACK)} extra.` : ''}</p>`;
     h += `<div class="pick" role="group" aria-label="How big tomorrow is">${Object.keys(SIZE).map(k => `<button type="button" data-plan="${k}" aria-pressed="${!resting && k === size}"${resting ? ' disabled' : ''}>${SIZE[k]}</button>`).join('')}</div>`;
     h += `<div class="restrow"><button type="button" class="restbtn" data-rest="${resting ? 'off' : 'on'}" aria-pressed="${resting}"${!resting && !left ? ' disabled' : ''}>${resting ? 'Tomorrow is a rest day. Change it back' : 'Make tomorrow a rest day'}</button><p class="sm">Rest days left ${wk}: ${left}.</p></div>`;
     h += '<div class="act one"><button type="button" class="ok" data-close>Good night</button></div>';
@@ -589,7 +532,6 @@
   function openMore() { if (!M) return; paintMore(); if (!O.open) O.showModal(); O.scrollTop = 0; }
 
   /* ---- clicks: only inside this file's own regions. The drawers handle their own. ---- */
-  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#tape'); if (t) t.classList.toggle('stop'); });
   document.addEventListener('click', async e => {
     const zone = e.target.closest && e.target.closest('.top,.foot,#focus,#night,#more');
     if (!zone || !M) return;
@@ -605,6 +547,7 @@
     else if (d.open === 'ask') { openAsk = true; paintMoves(); const y = $('#banner [data-open="yes"]'); if (y) y.focus(); }
     else if (d.open === 'no') { openAsk = false; paintMoves(); }
     else if (d.open === 'yes') openTrading();
+    else if ('repair' in d) { if (act('restAfter')) say('That day is a rest day now. It costs nothing.'); }
     else if ('night' in d) openNight();
     else if (d.drawer) openDrawer(d.drawer);
     else if (b.id === 'one') openMore();

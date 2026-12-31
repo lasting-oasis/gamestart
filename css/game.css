@@ -1,5 +1,5 @@
 /* Long on Me: the top screen, the drawer handles, the footer and the dialogs.
-   One idea: a night exchange board on top (price, tape, chart, the two lines), paper underneath (your moves).
+   One idea: a night exchange board on top (price, chart, the two lines), paper underneath (your moves).
    Yellow is the price and the one action. Green and red only ever mean up and down. Colours come from tokens.css.
    Every rule is nested under .top, .sheet (this file's dialogs), .foot or the drawer handles, so nothing here
    can reach inside a .space: those belong to spaces.css. */
@@ -40,7 +40,7 @@
  .pr.up{background:var(--up);border-color:var(--up);color:light-dark(#fff,#04212a)}
  .mv.done .mt{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1.5px}
  .mv.done .pr:not(.up){border-color:var(--track);color:var(--mute)}
- .cat,.dip{display:inline-block;text-decoration:none;font-family:var(--display);line-height:1.25;font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;border-radius:4px;padding:1px 6px 0;margin-right:6px;vertical-align:1px}
+ .cat{display:inline-block;text-decoration:none;font-family:var(--display);line-height:1.25;font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;border-radius:4px;padding:1px 6px 0;margin-right:6px;vertical-align:1px}
  .cat{background:var(--gold);color:var(--navy)}
  .dip{background:var(--up);color:light-dark(#fff,#04212a)}
  .mv .set{grid-column:2;font-size:12.5px;font-weight:550;line-height:1.3;color:var(--mute);margin-top:3px}
@@ -51,7 +51,7 @@
 /* ---- the top screen, phone first ---- */
 .top{display:flex;flex-direction:column;
  /* the board */
- .hd,.tape,.quote,.chartp,.lines{background:var(--board);color:var(--board-ink)}
+ .hd,.quote,.chartp,.lines{background:var(--board);color:var(--board-ink)}
  .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px 9px}
  .who{display:flex;align-items:baseline;gap:14px}
  .wm{flex:none;font-family:var(--display);font-size:21px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;line-height:1.1;white-space:nowrap}
@@ -63,15 +63,6 @@
  .chip.rest{border:0;padding-inline:0;color:var(--board-mute);font-weight:550;display:none}
  .chip.shut{background:var(--gold);border-color:var(--gold);color:var(--navy);font-weight:750;display:none}
 
- /* the tape: one pass when the page opens, then it rests. A tap stops it. */
- .tape{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-block:1px solid var(--hair);font-family:var(--display);font-size:14.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;line-height:1;color:var(--board-mute);white-space:nowrap;cursor:default}
- .tape:empty{display:none}
- .tape::-webkit-scrollbar{display:none}
- .tape .run{display:inline-flex;padding:7px 0 6px}
- .tape .it{flex:none;padding-inline:14px;border-right:1px solid var(--hair)}
- .tape .it b{font-weight:800;color:var(--board-ink);margin-left:.5em;letter-spacing:.04em}
- .tape .it .up{color:#37c978;margin-left:.5em}
- .tape .it .dn{color:#ff5a47;margin-left:.5em}
 
  .quote{padding:12px 16px 10px}
  .pl{display:flex;align-items:flex-end;flex-wrap:wrap;gap:0 12px}
@@ -86,14 +77,6 @@
 
  .chartp{color:var(--chart-mute);padding:0 0 8px;display:flex;flex-direction:column}
  .cbox{height:142px;order:2}
- .key{order:3;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:3px 16px 0;font-size:11.5px;font-weight:650;line-height:1.35;min-height:1.35em}
- .key span{white-space:nowrap}
- .key>span::before{content:"";display:inline-block;width:11px;border-top:2px dashed currentColor;margin-right:5px;vertical-align:.28em}
- .key>.avg::before{border-top-style:solid}
- .key .res{color:#ff8f80}
- .key .sup{color:#5fe0a0}
- .key .avg{color:var(--gold)}
- .key .a30,.key .lg{display:none}
  .rng{order:1;display:flex;gap:18px;padding:0 16px 4px;border-top:1px solid var(--hair)}
  .rng button{flex:none;font-family:var(--display);font-size:15px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;line-height:1;color:var(--board-mute);padding:9px 0 6px;border-top:3px solid transparent;margin-top:-1px;position:relative}
  .rng button::after{content:"";position:absolute;inset:-8px -8px}
@@ -128,7 +111,12 @@
  .ban p{flex:1 1 210px}
  .ban b{font-weight:750}
  .ban button{flex:none;font-weight:700;font-size:14px;line-height:1.2;border-radius:9px;padding:8px 14px;min-height:44px;background:light-dark(var(--navy),var(--gold));color:light-dark(var(--gold),var(--navy))}
- .ban button.quiet{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+ .ban.back{background:var(--gold);color:#0a2f3b;border-left-color:#0a2f3b}
+.ban.back p{flex-basis:100%}
+.ban .bb{display:flex;flex-wrap:wrap;gap:8px}
+.ban.back button{background:#0a2f3b;color:#ffce3a}
+.ban.back button.quiet{background:none;color:#0a2f3b;box-shadow:inset 0 0 0 1.5px #0a2f3b}
+.ban button.quiet{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
  .ban.alert{background:var(--red);border-left-color:#fff;color:#fff}
  .ban.halt{background:var(--navy);color:#fff}
  .ban.alert button,.ban.halt button{background:#fff;color:#0a2f3b}
@@ -151,8 +139,12 @@
  .closebox{background:var(--board);color:#cfe1e4;box-shadow:0 0 0 1px light-dark(transparent,var(--line));border-radius:12px;padding:11px 14px 12px;margin-top:12px;font-size:13.5px;font-weight:500;line-height:1.4}
  .closebox:empty{display:none}
  .closebox b{font-weight:750;color:#fff}
+.three{list-style:none;padding:0;display:flex;gap:6px 18px;margin:5px 0 7px;color:#fff;font-weight:650}
+.three li{display:flex;align-items:center;gap:7px}
+.three i{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--board-mute);display:grid;place-items:center;color:transparent}
+.three svg{width:12px;height:12px}
+.three .y i{background:#37c978;box-shadow:none;color:#04212a}
  .closebox .ct{display:block;font-family:var(--display);font-size:15px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--gold);line-height:1.2;margin-bottom:3px}
- .closebox .lg{display:none}
 
  .areas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px 14px;padding:14px 16px 0}
  .ar small{font-size:12px;font-weight:650;line-height:1.5;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 5px;white-space:nowrap}
@@ -168,11 +160,8 @@
  .caret{flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg)}
 }
 @media (prefers-reduced-motion:no-preference){
- .top .tape .run{animation:lom-tape 46s linear 1.2s 1 both}
- .top .tape.stop .run{animation-play-state:paused}
  .top .price{animation:lom-rise .7s cubic-bezier(.2,.8,.2,1) both}
 }
-@keyframes lom-tape{to{transform:translateX(-50%)}}
 @keyframes lom-rise{from{opacity:0;transform:translateY(14px)}}
 
 /* ---- the four drawers: only the handles are styled here ---- */
@@ -283,18 +272,16 @@
 /* ---- between phone and computer: the phone order, with air at the sides ---- */
 @media (min-width:600px) and (max-width:999.98px){
  .top{
-  .hd,.quote,.lines,.moves,.areas,.key,.rng{padding-inline:max(20px,calc(50% - 380px))}
+  .hd,.quote,.lines,.moves,.areas,.rng{padding-inline:max(20px,calc(50% - 380px))}
   .acts{margin-inline:max(20px,calc(50% - 380px))}
   .day{display:block}
   .price{font-size:112px}
   .chg{font-size:30px;padding-bottom:6px}
   .chg .ln{display:inline}
-  .key{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
   .mh h2{font-size:28px}
   .seg button{font-size:13px;padding:4px 10px}
   .cbox{height:300px}
   .mm .goal{display:inline}
-  .closebox .lg{display:inline}
  }
  .drawers{padding-inline:max(20px,calc(50% - 380px))}
  .foot .fin{padding-inline:max(20px,calc(50% - 380px))}
@@ -303,18 +290,16 @@
 /* ---- computer: the board fills the left, your moves sit on a paper ticket at the right ---- */
 @media (min-width:1000px){
  .top{display:grid;grid-template-columns:minmax(0,900fr) minmax(0,460fr);column-gap:36px;grid-template-rows:auto auto auto auto auto 1fr auto;
-  grid-template-areas:"bar bar" "tape tape" "quote moves" "chart moves" "lines moves" ". moves" "areas areas";padding:0 36px;max-width:1512px;margin:0 auto;
+  grid-template-areas:"bar bar" "quote moves" "chart moves" "lines moves" ". moves" "areas areas";padding:0 36px;max-width:1512px;margin:0 auto;
   isolation:isolate;
-  &::before{content:"";grid-area:1 / 1 / 7 / -1;z-index:-1;background:var(--board);box-shadow:0 0 0 100vmax var(--board);clip-path:inset(0 -100vmax)}
-  .hd,.tape,.quote,.chartp,.lines{background:none}
+  &::before{content:"";grid-area:1 / 1 / 6 / -1;z-index:-1;background:var(--board);box-shadow:0 0 0 100vmax var(--board);clip-path:inset(0 -100vmax)}
+  .hd,.quote,.chartp,.lines{background:none}
   .hd{grid-area:bar;height:60px;padding:0}
   .who{gap:20px}
   .wm{font-size:25px}
   .day{display:block}
   .chip.rest,.chip.shut{display:inline-block}
   .chip.shut{padding:5px 14px}
-  .tape{grid-area:tape;margin-inline:-36px;font-size:15.5px}
-  .tape .it{padding-inline:20px}
   .quote{grid-area:quote;padding:26px 0 0}
   .pl{gap:0 20px}
   .price{font-size:132px}
@@ -323,11 +308,7 @@
   .seg button{font-size:13px;padding:4px 10px}
   .status{font-size:16px;max-width:calc(100% - 300px);min-height:2.7em;margin-top:14px}
   .chartp{grid-area:chart;margin-top:14px;padding:0 0 8px;position:relative;border-top:1px solid var(--hair)}
-  .cbox{height:400px}
-  .key{position:static;width:auto;height:auto;overflow:visible;clip-path:none;justify-content:flex-start;gap:0 20px;padding:6px 0 0;font-size:12.5px}
-  .key .a30{display:inline;color:var(--chart-mute)}
-  .key .lg{display:inline}
-  .key .smo{display:none}
+  .cbox{height:clamp(380px,calc(100vh - 455px),560px)}
   .rng{position:absolute;right:0;bottom:100%;border-top:0;padding:0;gap:22px}
   .rng button{border-top:0;border-bottom:3px solid transparent;padding:6px 0 7px;margin:0 0 -1px;font-size:16px}
   .rng button[aria-pressed=true]{border-bottom-color:var(--gold)}
@@ -359,7 +340,6 @@
   .after{margin-top:10px}
   .pill,.lnk{font-size:13.5px}
   .closebox{border-radius:12px;padding:13px 16px 14px;margin-top:14px;font-size:14.5px}
-  .closebox .lg{display:inline}
   .areas{grid-area:areas;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px;padding:24px 0 0}
   .ar small{font-size:14px}
   .ar .bar{height:8px;border-radius:4px}

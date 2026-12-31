@@ -92,17 +92,26 @@
     for (let k = 7; k >= 1; k--) { const d = util.shift(today, -k); if (days[d]) recent.push({ ...normDoc(days[d]), date: d }); }
 
     const price = state.P + state.M;
-    const last = run.candles[run.candles.length - 1];
-    const warn = !preMarket && !rest && !didToday && last ? (last.ev || []).find(e => e.type === 'alert') : null;
-    const under = state.sup.filter(x => x < price);
-    const alert = warn ? { line: warn.line, risk: under.length ? Math.max(...under) : null, fix: deal.smallestFix({ D, isDone, doc: doc ? normDoc(doc) : normDoc({}) }) || null } : null;
-
     /* planned rest days: two a week, Monday to Sunday */
     const restLeftFor = date => {
       const w = util.weekStart(date); let used = 0;
       for (let k = 0; k < 7; k++) { const d = util.shift(w, k); if (d >= open && restOf(d) === 'planned') used++; }
       return Math.max(0, 2 - used);
     };
+
+    /* coming back: the last counted day was empty and nothing is done yet today. `repair` is the empty day, at most
+       three days back, that a rest day can still cover. `fix` is a small move to start with. */
+    let back = null;
+    if (!preMarket && !rest && !didToday && state.zero > 0) {
+      let repair = null, lastEmpty = null;
+      for (let k = 1, d = util.shift(today, -1); d >= open && k <= 60; k++, d = util.shift(d, -1)) {
+        if (restOf(d)) continue;
+        if (engineDay(d, days[d]).kind !== 'unopened' && days[d] && count(normDoc(days[d]).done) + count(normDoc(days[d]).extra)) break;
+        lastEmpty = lastEmpty || d;
+        if (!repair && k <= 3 && restLeftFor(d) > 0) repair = d;
+      }
+      back = { days: state.zero, lastEmpty, repair, frozen: state.halted, pays: engine.BACK, fix: deal.smallestFix({ D, isDone, doc: doc || normDoc({}) }) || null };
+    }
 
     /* skills, levels, streak, badges: worked out from real ticks, nothing stored */
     const ITEM = {};
@@ -168,8 +177,7 @@
     return {
       today, open, preMarket, now, cat, move, kindOf, isDone, when,
       goals: GO, goal: i => GO().find(g => g.id === i && !g.gone),
-      doc, dealt, run, live, candles: run.candles, levels: { res: [...state.res], sup: [...state.sup] },
-      alert, status: preMarket ? 'premarket' : rest ? 'rest' : state.halted && !didToday ? 'halted' : 'open',
+      doc, dealt, run, live, candles: run.candles, back, status: preMarket ? 'premarket' : rest ? 'rest' : state.halted && !didToday ? 'halted' : 'open',
       stat, meCount, restLeft: restLeftFor(today), restLeftFor, areaBars,
       /* extras the screens find handy */
       SK, item: i => ITEM[i] || null, price: live ? live.price : price, settings: S, tomorrow: util.shift(today, 1),
@@ -265,6 +273,13 @@
       if (!M.doc) return M.status === 'rest' ? [] : [{ col: 'days', id: M.today, doc: fresh(M, null, 'sick') }];
       if (M.doc.rest || ticked(M.doc)) return [];
       return [{ col: 'days', id: M.today, doc: { ...normDoc(M.doc), rest: 'sick' } }];
+    },
+
+    /* a rest day used after the fact, on the empty day the page offers. It counts toward the two a week. */
+    restAfter(M) {
+      const d = M.back && M.back.repair; if (!d) return [];
+      const doc = M.src.days[d] ? normDoc(M.src.days[d]) : normDoc({ quota: { P: 0, M: 0 } });
+      return [{ col: 'days', id: d, doc: { ...doc, rest: 'planned' } }];
     },
 
     setSetting(M, key, value) {

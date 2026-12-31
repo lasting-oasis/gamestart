@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Everything you've started</title>
-<meta name="claude:search" content="Long on Me, a personal game where the owner is a stock that opened at $100: each day deals up to five moves from real projects and from five areas of their own life, every finished move lifts the price, and each day closes as a candle on a chart with support, resistance and two lines, Projects and Me. Underneath is the full map of every project and idea they have started, with goals, skills, badges and a day streak. Also known as a gamified project tracker, habit tracker or life dashboard.">
+<meta name="claude:search" content="Long on Me, a personal game where the owner is a stock that opened at $100: each day deals up to five moves from real projects and from five areas of their own life, every finished move lifts the price, and each day closes as a candle on a chart with two lines, Projects and Me. Underneath is the full map of every project and idea they have started, with goals, skills, badges and a day streak. Also known as a gamified project tracker, habit tracker or life dashboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Outfit:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="css/tokens.css">
@@ -13,7 +13,6 @@
   <div class="who"><h1 class="wm"><span id="name">Long on Me</span> <span class="tk" id="ticker">ME</span></h1><p class="day" id="day"></p></div>
   <div class="chips"><button type="button" class="chip" id="run" data-drawer="skills"></button><span class="chip rest" id="restleft"></span><button type="button" class="chip shut" data-night>Close the day</button></div>
  </header>
- <div class="tape" id="tape" aria-hidden="true"></div>
  <section class="quote" aria-label="The price">
   <div class="pl"><p class="price" id="price"></p><p class="chg" id="chg"></p></div>
   <p class="status" id="status" role="status"></p>
@@ -21,7 +20,6 @@
  <section class="chartp" aria-label="Price chart">
   <div class="rng" role="group" aria-label="How far back the chart goes"><button type="button" data-range="W">Week</button><button type="button" data-range="M">Month</button><button type="button" data-range="Q">Quarter</button><button type="button" data-range="Y">Year</button></div>
   <div class="cbox" id="chart"></div>
-  <p class="key" id="key"></p>
  </section>
  <section class="lines" id="lines" aria-label="The two lines"></section>
  <section class="moves" id="today" aria-labelledby="th">
