@@ -5,7 +5,11 @@
 --red:#cf2e20;--back:light-dark(#2b8492,#1b5a69);--front:light-dark(#0f4c5b,#2a7e8f);--snow:light-dark(#ffffff,#dff3f4);
 /* the game */
 --up:light-dark(#0b7a44,#37c978);--dn:light-dark(#b3241a,#ff5a47);--me:light-dark(#d49a00,#ffce3a);--soft:light-dark(#eef3f3,#0e3340);
---chart:#0a2f3b;--chart-ink:#ffffff;--chart-mute:#a9c3c8;--gold:#ffce3a;--navy:#0a2f3b}
+--chart:#0a2f3b;--chart-ink:#ffffff;--chart-mute:#a9c3c8;--gold:#ffce3a;--navy:#0a2f3b;
+/* the board: the price, the tape and the chart live on one dark exchange board in both themes.
+   Layout idea: a night board on top (what the market did), paper underneath (what you do). */
+--board:#0a2f3b;--board-ink:#f3f8f7;--board-mute:#9dbac0;--hair:rgba(255,255,255,.14);
+--display:"Big Shoulders Display","Arial Narrow","Roboto Condensed",Impact,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:20px}

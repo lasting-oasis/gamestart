@@ -243,7 +243,8 @@
     document.querySelectorAll('.top [data-night]').forEach(b => { b.hidden = M.preMarket; });
     roll($('#price'), fmt(M.price));
     const up = L ? L.price - L.o : 0;
-    html($('#chg'), M.status === 'premarket' ? `Opens ${esc(monthDay(M.open))}` : M.status === 'rest' ? 'Flat today' : up > 0 ? `<span class="up"><i class="tri" aria-hidden="true"></i><span class="sr">Up </span>${fmt(up)} today</span>` : `${fmt(0)} today`);
+    const two = (a, b, cls) => `<span class="ln${cls ? ' ' + cls : ''}">${a}</span> <span class="ln${cls ? ' ' + cls : ''}">${b}</span>`;   /* two short lines beside the price on a phone */
+    html($('#chg'), M.status === 'premarket' ? two('Opens', esc(monthDay(M.open))) : M.status === 'rest' ? two('Flat', 'today') : up > 0 ? two(`<i class="tri" aria-hidden="true"></i><span class="sr">Up </span>${fmt(up)}`, 'today', 'up') : two(fmt(0), 'today'));
     html($('#status'), statusHTML());
   }
 
@@ -272,11 +273,47 @@
       e.P += Math.ceil(dip / 2); e.M += Math.floor(dip / 2);
     }
     const card = (name, k, col) => {
-      const now = st[k] + e[k], d = e[k], vals = [...C.map(c => c[k]), ...(L || !C.length ? [now] : [])], five = C.slice(-5), ups = five.filter(c => c['d' + k] > 0).length;
+      const now = st[k] + e[k], d = e[k]; lineNow[k] = { now, d };
+      const vals = [...C.map(c => c[k]), ...(L || !C.length ? [now] : [])], five = C.slice(-5), ups = five.filter(c => c['d' + k] > 0).length;
       return `<div class="lc"><span><small>${name} line${five.length ? `<span class="lg"> · up ${ups} of the last ${five.length === 1 ? 'day' : five.length + ' days'}</span>` : ''}</small>`
         + `<b>${fmt(now)}${d > 0 ? ` <span class="d up"><i class="tri" aria-hidden="true"></i><span class="amt">${fmt(d)}</span><span class="sr"> up ${fmt(d)} today</span></span>` : ''}</b></span>${spark(vals, col)}</div>`;
     };
     html($('#lines'), card('Projects', 'P', 'var(--fill)') + card('Me', 'M', 'var(--me)'));
+    paintTape();
+  }
+
+  /* the tape under the name: the same true numbers as the rest of the board, in one line. It runs once when the
+     page opens and then rests; a tap stops it. Nothing on it is news to a screen reader, so it is hidden from one. */
+  const lineNow = { P: { now: 5000, d: 0 }, M: { now: 5000, d: 0 } };
+  let tapeKey = '';
+  function paintTape() {
+    const el = $('#tape'); if (!el) return;
+    const n2 = c => (c / 100).toFixed(2), items = [];
+    const it = (k, v, d) => items.push(`<span class="it">${esc(k)}${v == null ? '' : `<b>${esc(v)}</b>`}${d ? `<span class="${d > 0 ? 'up' : 'dn'}"><i class="tri${d > 0 ? '' : ' down'}"></i>${n2(Math.abs(d))}</span>` : ''}</span>`);
+    const s = M.stat(), C = M.candles, last = C[C.length - 1], st = M.run.state, price = M.price;
+    if (M.status === 'premarket') {
+      it('Opens ' + util.nice(M.open)); it('Listing price', '100.00');
+      it('Projects', n2(lineNow.P.now)); it('Me', n2(lineNow.M.now));
+      it(`${D0.fams.flatMap(f => f.ps).length} projects on the map`);
+      it(`${D0.tasks.filter(t => !M.isDone(t.id)).length} moves open`);
+    } else {
+      if (M.status === 'halted') it('Trading halted');
+      if (M.status === 'rest') it('Rest day');
+      if (last) it('Last close', n2(last.c), last.chg);
+      it('Projects', n2(lineNow.P.now), lineNow.P.d); it('Me', n2(lineNow.M.now), lineNow.M.d);
+      const res = st.res.filter(x => x >= price), sup = st.sup.filter(x => x < price);
+      if (res.length) it('Resistance', n2(Math.min(...res)));
+      if (sup.length) it('Support', n2(Math.max(...sup)));
+      const avg = engine.sma(C, 7); if (avg.length) it('7-day average', n2(avg[avg.length - 1].value));
+      it('All-time high', n2(st.ath));
+      it(`Day ${util.days(M.open, M.today) + 1}`);
+    }
+    if (s.run) it(`${s.run}-day run`);
+    const key = items.join('');
+    if (key === tapeKey) return;
+    if (tapeKey) el.classList.add('stop');   /* only the first drawing runs; a later change swaps the numbers in place */
+    tapeKey = key;
+    html(el, `<span class="run">${key}${key}</span>`);
   }
 
   function paintMoves() {
@@ -552,6 +589,7 @@
   function openMore() { if (!M) return; paintMore(); if (!O.open) O.showModal(); O.scrollTop = 0; }
 
   /* ---- clicks: only inside this file's own regions. The drawers handle their own. ---- */
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#tape'); if (t) t.classList.toggle('stop'); });
   document.addEventListener('click', async e => {
     const zone = e.target.closest && e.target.closest('.top,.foot,#focus,#night,#more');
     if (!zone || !M) return;
