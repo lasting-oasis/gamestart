@@ -1,6 +1,6 @@
 # Long on Me
 
-A one-player game: you are a stock that opened at $100. Each day deals up to five moves from real projects and from five areas of life (personal, fitness, health, diet, mind). Every finished move lifts the price, and each day closes as a candle on a chart with support, resistance and two lines, Projects and Me. Underneath is the full project map with goals, skills, badges and a day streak.
+A one-player game: you are a stock that opened at $100. Each day deals up to five moves from real projects and from five areas of life (personal, fitness, health, diet, mind). Every finished move lifts the price, and each day closes as a candle on a chart, with two lines under it, Projects and Me. One move each day is marked "Start here", picked from what is closest to done. Everything a day earns is kept, and only a day with nothing done costs. Underneath is the full project map, which opens on what needs a yes and keeps three projects active at a time, with goals, skills, badges and a day streak.
 
 Open the page: https://lasting-oasis.github.io/gamestart/
 

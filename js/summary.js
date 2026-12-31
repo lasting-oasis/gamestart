@@ -19,7 +19,7 @@
       ahead.push({ date, close: c.c, chg: c.chg, red: c.chg < 0, alert: al ? al.line : null, halt: c.kind === 'halt' });
     }
     const last = M.candles[M.candles.length - 1];
-    const f = dealer.smallestFix({ D: M.src.D, isDone: M.isDone, doc: M.doc || { deal: [], done: {}, extra: {} } });
+    const f = dealer.smallestFix({ D: M.src.D, isDone: M.isDone, doc: M.doc || { deal: [], done: {}, extra: {} }, pick: M.pick });
     return { today: M.today, price: M.price, lastClose: last ? last.c : 10000, ahead, fix: f ? { t: f.t, min: f.min } : null };
   }
   const summary = { build };

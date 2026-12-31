@@ -26,7 +26,7 @@
   let M = null, ready = false, muted = false, api = null, fx = null, held = false;
   let range = ['W', 'M', 'Q', 'Y'].includes(get('map-range', 'M')) ? get('map-range', 'M') : 'M';
   let sound = get('map-sound', false) === true, ac = null;
-  let surprise = [];
+  let surprise = [], shrinkId = null;   /* the move whose first five minutes are being written */
   let previewSize = null, sickAsk = false, openAsk = false, canSend = false, room = null, hotState = null;
   let cur = null, fmode = 'task', last = null;   /* the focus dialog: the move shown, task or reward, the one Undo offers */
   let skip = [];
@@ -78,7 +78,7 @@
 
   /* ---- the data block, with the player's own words for Me goals and Me moves laid over it ---- */
   function dataFor(settings) {
-    const D = JSON.parse(JSON.stringify(D0)), ed = settings && settings.game && settings.game.me;
+    const D = model.withSmall(JSON.parse(JSON.stringify(D0)), settings && settings.game && settings.game.small), ed = settings && settings.game && settings.game.me;
     if (!ed || typeof ed !== 'object' || !D.me) return D;
     const A = ed.areas || {}, V = ed.moves || {}, words = s => (typeof s === 'string' ? s.trim() : '');
     for (const a of D.me.areas || []) {
@@ -142,8 +142,8 @@
     const ticks = M.src.ticks, kept = id => M.isDone(id) && !(ticks[id] && ticks[id].done && ticks[id].day === M.today);
     const plan = M.settings.plan[M.open] || {};
     const size = previewSize || (SIZE[plan.size] ? plan.size : deal.defaultSize(M.open, M.settings));
-    const r = deal.forDay({ D: M.src.D, date: M.open, size, isDone: kept, state: engine.initial(), recent: [] });
-    return { size, list: r.deal.map(x => ({ ...(M.move(x.id) || { id: x.id, t: x.id, min: 0 }), side: x.side, v: x.v, cat: x.cat, done: x.side === 'P' && M.isDone(x.id) })) };
+    const r = deal.forDay({ D: M.src.D, date: M.open, size, isDone: kept, state: engine.initial(), recent: [], pick: M.pick }), m = r.deal.find(x => x.cat);
+    return { size, why: m ? deal.why({ D: M.src.D, date: M.open, id: m.id, isDone: kept, recent: [], pick: M.pick }) : null, list: r.deal.map(x => ({ ...(M.move(x.id) || { id: x.id, t: x.id, min: 0 }), side: x.side, v: x.v, cat: x.cat, done: x.side === 'P' && M.isDone(x.id) })) };
   }
   const todayList = () => (M.preMarket ? preview().list : M.dealt);
   /* the comeback amount waiting for the first move after an empty day, or 0 */
@@ -184,7 +184,28 @@
       return `<div class="calm"><p class="big">${sick ? 'Sick day' : 'Rest day'}. The price holds at ${fmt(M.price)}.</p><p>${sick ? 'Looking after yourself is the whole of today.' : 'This one was planned.'} Nothing is charged and your run is safe. The list comes back tomorrow.</p></div>`;
     }
     if (M.back) return backHTML(M.back);
+    if (M.stuck) return stuckHTML(M.move(M.stuck));
     return '';
+  }
+
+  /* a main move that led the list for three days and is still open: make it smaller, or put it aside. No blame, one question. */
+  function stuckHTML(m) {
+    const id = esc(m.id), t = `“${esc(title(m))}”`;
+    if (shrinkId === m.id) return `<div class="ban stuck"><label for="shrink"><b>What are the first five minutes of ${t}?</b> Say it in your own words, and it leads your next list.</label><input id="shrink" type="text" maxlength="120" autocomplete="off"><span class="bb"><button type="button" data-shrinkgo="${id}">Save it</button><button type="button" class="quiet" data-shrink="">Not now</button></span></div>`;
+    return `<div class="ban stuck"><p><b>${t} has led your list for three days.</b> Make it smaller, park it for later, or drop it?</p><span class="bb"><button type="button" data-shrink="${id}">Shrink it</button><button type="button" class="quiet" data-aside="park" data-id="${id}">Park it</button><button type="button" class="quiet" data-aside="drop" data-id="${id}">Drop it</button></span></div>`;
+  }
+
+  /* why today's main move is the main one, in one plain line */
+  function whyLine(w, m) {
+    const p = w && w.project ? `“${esc(w.project)}”` : '';
+    if (!w) return '';
+    if (w.k === 'me') return M.run.state.runM >= 2 ? 'Your Me line has been still for two days.' : 'The one to start with.';
+    if (w.k === 'small') return 'The first step you wrote.';
+    if (w.k === 'carry') return `Your main move from ${w.date === util.shift(M.today, -1) ? 'yesterday' : util.nice(w.date).split(',')[0]}, still open.`;
+    if (w.k === 'due') return m.due < M.today ? 'Its date has passed, so it comes first.' : 'It has the nearest date, so it comes first.';
+    if (w.k === 'near') return `${p} is nearly done and waits on you.`;
+    if (w.k === 'active') return `${p} is one of your active projects.`;
+    return 'Next in line.';
   }
 
   /* the one card after a day with nothing done: what is still yours, one small move, and a rest day if that is what it was */
@@ -207,14 +228,14 @@
     const g = goalOf(m);
     return bits.join(' · ') + (g && g.t ? `<span class="goal"> · Goal: ${esc(g.t)}</span>` : '');
   }
-  /* o: {locked: reason the tick is not open, plain: no catalyst bonus (an extra)} */
+  /* o: {locked: reason the tick is not open, plain: no bonus for the main move (an extra), why: the line under the main move} */
   function rowHTML(m, o) {
     o = o || {};
     const done = !!m.done, t = title(m), pays = m.v + (m.cat && !o.plain ? CAT : 0), paid = done && !M.preMarket && M.status !== 'rest';
-    const tags = (m.cat && !o.plain ? '<span class="cat">Catalyst</span>' : '');
+    const main = m.cat && !o.plain, tags = main && !done ? '<span class="cat">Start here</span>' : '';
     const unset = m.id === LIGHTS && !M.settings.lightsOut && !done;
-    return `<li class="mv${done ? ' done' : ''}"><button type="button" class="tick" data-tick="${esc(m.id)}" aria-pressed="${done}" aria-label="${done ? 'Undo' : 'Mark done'}: ${esc(t)}"${o.locked && !done ? ' disabled' : ''}><i>${CK}</i></button>`
-      + `<button type="button" class="mb" data-focus="${esc(m.id)}"><span><span class="mt">${tags}${esc(t)}</span><span class="mm">${metaHTML(m, done)}</span></span><b class="pr${paid ? ' up' : ''}">${paid ? '+' : ''}${fmt(pays)}</b></button>`
+    return `<li class="mv${done ? ' done' : ''}${main ? ' main' : ''}"><button type="button" class="tick" data-tick="${esc(m.id)}" aria-pressed="${done}" aria-label="${done ? 'Undo' : 'Mark done'}: ${esc(t)}"${o.locked && !done ? ' disabled' : ''}><i>${CK}</i></button>`
+      + `<button type="button" class="mb" data-focus="${esc(m.id)}"><span><span class="mt">${tags}${esc(t)}</span><span class="mm">${metaHTML(m, done)}</span>${main && !done && o.why ? `<span class="why">${o.why}</span>` : ''}</span><b class="pr${paid ? ' up' : ''}">${paid ? '+' : ''}${fmt(pays)}</b></button>`
       + (unset ? '<p class="set">The time is yours to set. <button type="button" data-drawer="me">Set it in Me</button></p>' : '') + '</li>';
   }
 
@@ -280,7 +301,7 @@
     seg.querySelectorAll('[data-size]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.size === size)); b.disabled = !canSize; });
     html($('#banner'), bannerHTML());
     html($('#list'), rest ? '' : !ready && !pre && !M.doc ? '<li class="wait">Getting today’s list.</li>'
-      : L.map(m => rowHTML(m, { locked: pre && m.side === 'M' })).join(''));
+      : L.map(m => rowHTML(m, { locked: pre && m.side === 'M', why: m.cat ? whyLine(pre ? preview().why : M.main, m) : '' })).join(''));
     let after = '';
     if (!rest) {
       after += '<button type="button" class="pill" id="one">One more</button>';
@@ -304,9 +325,9 @@
   }
 
   function paintDrawers() {
-    const all = D0.fams.flatMap(f => f.ps), near = all.filter(p => p.pc >= 80).length, s = M.stat(), A = M.src.D.me.areas || [];
+    const all = D0.fams.flatMap(f => f.ps), s = M.stat(), A = M.src.D.me.areas || [];
     const moving = A.filter(a => M.meCount(a.id).n > 0).length;
-    text($('#note-projects'), `${all.length} projects, ${near} near done`);
+    text($('#note-projects'), M.cards.length ? `${M.cards.length} ${M.cards.length === 1 ? 'needs' : 'need'} your yes` : `${M.active.length} active, ${all.length} in all`);
     text($('#note-me'), `${cap(num(A.length))} areas, ${moving ? num(moving) : 'none'} moving this month`);
     text($('#note-skills'), `${s.all} skill ${s.all === 1 ? 'level' : 'levels'}, ${s.run ? s.run + '-day run' : 'no run yet'}`);
     text($('#note-done'), `${(D0.ends || []).length} put away`);
@@ -340,7 +361,7 @@
     const fn = model.actions[name];
     if (typeof fn !== 'function' || !M || !ready) return false;   /* nothing is written before the saved copy has been read */
     if (Math.abs(Date.now() - M.now.getTime()) > 1000) rebuild();   /* the write carries the time it was made */
-    const c0 = name === 'tick' ? closeNow() : null;
+    const c0 = name === 'tick' || name === 'answer' ? closeNow() : null;
     let w;
     try { w = fn(M, ...args) || []; } catch (e) { console.error(e); return false; }
     if (!w.length) return false;
@@ -428,12 +449,12 @@
     const pays = m.v + (cat ? CAT : 0);
     const money = M.preMarket ? `The price opens ${esc(monthDay(M.open))}. Until then this grows your skill and your run.`
       : M.status === 'rest' ? 'The price holds today. This still grows your skill.'
-        : `Pays ${fmt(pays)}${cat ? ', with the catalyst' : ''}${back ? `, and ${fmt(back)} extra as your first move back` : ''}.`;
+        : `Pays ${fmt(pays)}${cat ? `, with ${fmt(CAT)} for being today’s main move` : ''}${back ? `, and ${fmt(back)} extra as your first move back` : ''}.`;
     const blocked = on ? '' : kind === 'me' && M.preMarket ? 'Me moves count from opening day.' : kind === 'me' && !dealt && M.meExtraUsed ? 'One extra Me move a day, and today’s is used.' : '';
     const canSwap = dealt && !on && M.doc && !M.doc.rest;
     html($('#fb'), `<div class="x"><span>${head}</span>${close}</div>`
       + `<h2 id="fh">${esc(title(m))}</h2>`
-      + (cat ? '<p><span class="tag">Catalyst</span></p>' : '')
+      + (cat ? `<p><span class="tag">${on ? 'Main move' : 'Start here'}</span></p>` : '')
       + (m.w ? `<p class="w">${esc(m.w)}</p>` : '') + lights
       + (m.say ? `<div class="say"><small>${esc(m.to || '')}</small>${esc(m.say)}</div>` : '')
       + `<div class="row">${linksHTML(m)}${m.id === LIGHTS && !M.settings.lightsOut ? '<button type="button" class="lt" data-drawer="me">Set your time in Me</button>' : ''}${canSwap && M.doc.swaps < 1 ? `<button type="button" class="lt" data-swap="${esc(m.id)}">Swap it</button>` : ''}</div>`
@@ -488,7 +509,7 @@
       h += `<p class="sm">The day closes by itself at ${$('#closes').textContent}. Anything you finish before then still counts.</p>`;
       const rows = [], notes = [], ev = t => c.ev.filter(e => e.type === t);
       if (doc) {
-        doc.deal.forEach(d => { if (doc.done[d.id]) { const m = M.move(d.id) || { t: d.id }; rows.push([`${esc(title(m))}${d.cat ? ', the catalyst' : ''}`, d.v + (d.cat ? CAT : 0)]); } });
+        doc.deal.forEach(d => { if (doc.done[d.id]) { const m = M.move(d.id) || { t: d.id }; rows.push([`${esc(title(m))}${d.cat ? ', the main move' : ''}`, d.v + (d.cat ? CAT : 0)]); } });
         Object.entries(doc.extra).forEach(([id, e]) => { const m = M.move(id) || { t: id }; rows.push([`${esc(title(m))}, one more`, e.v]); });
       }
       ev('three').forEach(e => rows.push(['The daily three', e.amt]));
@@ -517,7 +538,8 @@
     const D = M.src.D, g = D.game || {}, dealt = new Set(todayList().map(x => x.id)), moved = g.moved || {}, pre = M.preMarket;
     const lock = pre ? 'Me moves count from opening day.' : M.meExtraUsed ? 'One extra Me move a day, and today’s is used.' : '';
     const me = (D.me.areas || []).flatMap(a => a.moves).filter(m => !dealt.has(m.id)).map(m => ({ ...M.move(m.id), done: M.doneToday(m.id) }));
-    const tasks = D.tasks.filter(t => !dealt.has(t.id) && !(t.id in moved) && (!M.isDone(t.id) || M.doneToday(t.id))).map(t => ({ ...M.move(t.id), done: M.isDone(t.id) }));
+    const out = t => !M.isDone(t.id) && (M.pick.off.includes(t.id) || M.pick.gone.includes(t.pr) || (t.after && !M.isDone(t.after)));   /* put aside, let go, or not its turn yet */
+    const tasks = D.tasks.filter(t => !dealt.has(t.id) && !(t.id in moved) && !out(t) && (!M.isDone(t.id) || M.doneToday(t.id))).map(t => ({ ...M.move(t.id), done: M.isDone(t.id) }));
     const groups = [...new Set(tasks.map(t => t.p))], tagOf = p => ((g.paused || []).includes(p) ? ', paused' : (g.parked || []).includes(p) ? ', parked' : '');
     let h = '<div class="x"><span>Not on today’s list</span><button type="button" data-close>Close</button></div><h2 id="oh">One more</h2>';
     const pool = [...tasks.filter(t => !t.done && !(g.paused || []).includes(t.p) && !(g.parked || []).includes(t.p)), ...(lock ? [] : me.filter(m => !m.done))];
@@ -537,7 +559,7 @@
     if (!zone || !M) return;
     if (e.target === F || e.target === N || e.target === O) { e.target.close(); return; }   /* a tap on the dark around a dialog */
     const jump = e.target.closest('a[data-jump]');
-    if (jump) { [F, N, O].forEach(x => { if (x.open) x.close(); }); const d = $('#drawer-projects'); if (d) d.open = true; return; }
+    if (jump) { [F, N, O].forEach(x => { if (x.open) x.close(); }); const d = $('#drawer-projects'); if (d) d.open = true; e.preventDefault(); if (LOM.spaces) LOM.spaces.open('projects', jump.getAttribute('href').slice(1)); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.tick) tick(d.tick, b.querySelector('i'));
@@ -548,6 +570,9 @@
     else if (d.open === 'no') { openAsk = false; paintMoves(); }
     else if (d.open === 'yes') openTrading();
     else if ('repair' in d) { if (act('restAfter')) say('That day is a rest day now. It costs nothing.'); }
+    else if (d.shrink !== undefined) { shrinkId = d.shrink || null; paintMoves(); const i = $('#shrink') || $('#banner button'); if (i) i.focus(); }
+    else if (d.shrinkgo) { const i = $('#shrink'), v = i ? i.value.trim() : ''; if (!v) { say('Write the first five minutes first.'); if (i) i.focus(); } else if (act('shrink', d.shrinkgo, v)) { shrinkId = null; paintMoves(); say('Saved. It leads your next list.'); } }
+    else if (d.aside) { if (act('putAside', d.id, d.aside)) say(d.aside === 'drop' ? 'Dropped. You can bring it back in Projects.' : 'Parked. You can bring it back in Projects.'); }
     else if ('night' in d) openNight();
     else if (d.drawer) openDrawer(d.drawer);
     else if (b.id === 'one') openMore();
@@ -582,6 +607,7 @@
     }
     else if (d.copy) { try { await navigator.clipboard.writeText(M.move(d.copy).say); say('Copied'); } catch (err) { say('Press and hold the words to copy them'); } }
   });
+  $('#banner').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'shrink') { e.preventDefault(); const b = $('#banner [data-shrinkgo]'); if (b) b.click(); } });
   F.addEventListener('close', () => {
     const id = cur; cur = null; last = null; fmode = 'task';
     /* the row that opened the dialog was redrawn, so hand the keyboard back to it by hand */

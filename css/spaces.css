@@ -42,9 +42,35 @@
 .space .sp-tick[aria-disabled=true]{border-color:var(--mute);border-style:dashed;cursor:default}
 
 /* ---------- Projects ---------- */
+/* the yes cards: one question each, white on the sky, the biggest thing in the drawer */
+.space .sp-asks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin-top:18px}
+.space .sp-ask{background:var(--card);color:var(--ink);border-radius:16px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:7px;box-shadow:0 0 0 1.5px light-dark(#0a2f3b,#2a7e8f)}
+.space .sp-ask .sp-from{font-size:14.5px;font-weight:650;color:var(--mute)}
+.space .sp-ask h4{font-size:22px;line-height:1.16;font-weight:750;text-wrap:balance}
+.space .sp-ask p{font-size:16px;line-height:1.4;font-weight:500}
+.space .sp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.space .sp-ask .sp-row{margin-top:auto;padding-top:8px}
+.space .sp-ask .sp-row button{padding-inline:14px}
+.space button.sp-go{background:light-dark(#0a2f3b,#ffce3a);color:light-dark(#ffce3a,#0a2f3b)}
+.space .sp-say{display:grid;gap:6px;font-weight:650;font-size:16px}
+.space .sp-say textarea{font:inherit;font-weight:500;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:12px;padding:10px 12px;min-height:84px;resize:vertical;width:100%}
+.space .sp-say textarea:focus-visible{outline:3px solid var(--fill);outline-offset:2px}
+.space .sp-more{margin:14px 8px 0 0;background:light-dark(#fff,#164351)}
+.space .sp-yes details{margin-top:8px}
+.space .sp-yes details>summary{color:var(--ink)}
+.space .sp-ans{display:grid;gap:8px;padding-bottom:4px}
+.space .sp-ans li{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:500;overflow-wrap:anywhere}
+.space .sp-ans button{flex:none;background:light-dark(#fff,#164351)}
+.space .sp-act{padding-block:clamp(8px,1.6cqi,18px) 0}
+.space .sp-act .sp-grid{margin-top:10px}
+.space .sp-left{margin-top:5px;font-weight:500}
+.space .sp-left b{font-weight:700}
+.space .sp-open{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px 8px}
+.space .sp-tl{display:grid;padding-bottom:6px}
+.space .sp-fam>.sp-tl{grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));column-gap:clamp(28px,4cqi,56px)}
+.space .sp-bk{grid-column:2;justify-self:start}
 .space .sp-peak{border-radius:22px;overflow:hidden}
 .space .sp-peak .sp-sky{padding-top:clamp(18px,3cqi,30px)}
-.space .sp-find{padding-inline:clamp(18px,3.6cqi,40px);max-width:calc(60ch + 80px);font-size:clamp(17px,2cqi,20px);line-height:1.42;font-weight:500}
 .space .sp-range{display:block;width:100%;height:clamp(280px,38cqi,400px);margin-top:8px}
 .space .sp-range text{font-family:inherit;font-weight:600;fill:var(--ink)}
 .space .sp-range .on{fill:#fff}
@@ -74,23 +100,22 @@
 .space .sp-gone:empty{display:none}
 .space .sp-gone button{background:#1f6071;color:#fff;margin:6px 8px 0 0;text-align:left}
 
-.space .sp-map{padding-block:clamp(10px,2cqi,24px) 0}
-.space .sp-fam{margin-top:clamp(30px,4.4cqi,54px);scroll-margin-top:16px}
+
+.space .sp-map{scroll-margin-top:16px;padding-block:clamp(10px,2cqi,24px) 0}
+.space .sp-fam{margin-top:clamp(14px,2cqi,22px)}
+.space .sp-fam[open]{margin-bottom:clamp(26px,3.6cqi,44px)}
+.space .sp-fam>summary.sp-fh{width:auto;color:var(--ink);text-decoration:none;align-items:center;border-bottom:3px solid var(--ink);padding:6px 0 8px}
+.space .sp-fam>summary h4{flex:1}
+.space .sp-fam>summary::after{content:"";flex:none;width:9px;height:9px;margin:0 3px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg)}
+.space .sp-fam[open]>summary::after{transform:translateY(3px) rotate(-135deg)}
 .space .sp-fh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:4px solid var(--ink);padding-bottom:9px}
-.space .sp-fh h4{font-size:clamp(23px,3cqi,30px);line-height:1.1;font-weight:800;letter-spacing:-.015em}
 .space .sp-fh>span{flex:none;font-weight:600;color:var(--mute);white-space:nowrap;font-size:15.5px}
 .space .sp-why{margin-top:10px}
-.space .sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));column-gap:clamp(28px,4cqi,56px)}
+.space .sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));column-gap:clamp(28px,4cqi,56px)}
 .space .sp-p{padding:18px 0 16px;border-bottom:1px solid var(--line)}
-.space .sp-a{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.space .sp-a b{flex:none;font-size:24px;font-weight:800;line-height:1;white-space:nowrap}
-.space .sp-bar .sp-est{background:repeating-linear-gradient(-55deg,var(--fill) 0 7px,color-mix(in oklab,var(--fill) 52%,var(--track)) 7px 13px)}
 .space .sp-n{margin-top:7px}
 .space .sp-d{padding-bottom:8px;display:grid;gap:7px}
 
-.space .sp-tasks{margin-top:6px}
-.space .sp-tasks>summary{color:var(--ink);font-size:17px;font-weight:700}
-.space .sp-tasks ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));column-gap:clamp(28px,4cqi,56px);padding-bottom:6px}
 .space .sp-t{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
 .space .sp-tb{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:44px;padding:0;background:none;border-radius:8px;text-align:left;font-weight:500;color:var(--ink)}
 .space .sp-tt{font-size:17.5px;line-height:1.25;font-weight:700}
@@ -193,5 +218,5 @@
 
 /* ---- the same voice as the board: display type for the big headings and the big numbers ---- */
 .space h3{font-family:var(--display);font-size:clamp(34px,5.4cqi,50px);line-height:.98;font-weight:800;letter-spacing:.005em;text-wrap:balance}
-.space .sp-fh h4{font-family:var(--display);font-size:clamp(28px,3.6cqi,36px);line-height:1;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+.space .sp-fh h4{font-family:var(--display);font-size:clamp(25px,3cqi,31px);line-height:1;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
 .sp-dlg h2{font-family:var(--display);font-size:clamp(36px,7vw,46px);line-height:.98;font-weight:800;letter-spacing:.005em;text-wrap:balance}

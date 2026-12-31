@@ -7,12 +7,21 @@
   const LOM = (root.LOM = root.LOM || {});
   const CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
   const WHO = { you: 'You', marcia: 'Marcia', claude: 'Claude', off: 'Parked' };
-  const FILTERS = [['all', 'All'], ['you', 'Needs you'], ['claude', 'With Claude'], ['off', 'Paused']];
+  /* the map by whose turn it is: [state, heading, one line under it] */
+  const GROUPS = [
+    ['yes', 'Needs your yes', 'Each has a card at the top of this page.'],
+    ['active', 'Active', ''],
+    ['next', 'Up next', 'Your turn, whenever a place opens.'],
+    ['waiting', 'Waiting on someone', 'The next step is with Marcia or Claude.'],
+    ['parked', 'Parked', 'These wait without cost. Bring one back by making it active.'],
+    ['done', 'Done or let go', ''],
+  ];
+  const FEW = 3;   /* yes cards shown before "Show the rest" */
   const NAMES = ['projects', 'me', 'skills', 'done'];
   const TOP_LINE = 'These are starting moves, so change any of them. A day off for pain or illness is flat, never a miss.';
 
   /* what the player chose on this screen. None of it is saved. */
-  const st = { M: null, filter: 'all', open: new Set(), secs: {}, bound: null, dlg: {}, form: null, restore: null, hot: false };
+  const st = { M: null, filter: 'all', every: false, change: null, open: new Set(), shut: new Set(), secs: {}, bound: null, dlg: {}, form: null, restore: null, hot: false };
 
   const esc = s => LOM.util.esc(s);
   const app = () => LOM.app || {};
@@ -32,7 +41,7 @@
     if (!el || el._h === html) return false;
     const a = root.document.activeElement, k = a && a !== el && el.contains(a) ? a.getAttribute('data-k') : null;
     el.innerHTML = html; el._h = html;
-    el.querySelectorAll('details[data-d]').forEach(d => { if (st.open.has(d.getAttribute('data-d'))) d.open = true; });
+    el.querySelectorAll('details[data-d]').forEach(d => { const k = d.getAttribute('data-d'); if (st.open.has(k)) d.open = true; else if (st.shut.has(k)) d.open = false; });
     if (k) { const n = el.querySelector(sel(k)); if (n) n.focus({ preventScroll: true }); }
     return true;
   }
@@ -44,12 +53,14 @@
   const BUILD = {
     projects(sec) {
       sec.innerHTML =
-        `<div class="sp-peak"><div class="sp-sky"><p class="sp-find"></p><svg class="sp-range" role="group" aria-label="Mountain range. Each peak is one group of projects and each dot is a project. Higher means closer to done."></svg></div>` +
-        `<div class="sp-key"><span><i style="background:#cf2e20"></i>Next step is yours</span><span><i style="background:#ffce3a"></i>Next step is someone else’s</span><span><i style="background:#0a2f3b"></i>Paused or parked</span><span>Tap a peak to jump to it</span></div></div>` +
+        `<div class="sp-band sp-sky sp-yes"></div>` +
+        `<div class="sp-act"></div>` +
         `<div class="sp-band sp-goals"><h3>Goals for the new year</h3><p class="sp-lead">These are my suggestions, and they’re hard on purpose. Change or drop any of them. Every task below feeds one.</p><div class="sp-gl"></div><p class="sp-gone"></p></div>` +
-        `<div class="sp-map"><h3>The whole map</h3><div class="sp-seg" role="group" aria-label="Which projects">${FILTERS.map(f => `<button type="button" data-f="${f[0]}" data-k="f:${f[0]}">${f[1]}</button>`).join('')}</div><div class="sp-fams"></div><p class="sp-note"></p></div>`;
+        `<div class="sp-map"><h3>The whole map</h3><p class="sp-lead sp-find"></p><div class="sp-seg" role="group" aria-label="Which part of the map"></div><div class="sp-fams"></div><p class="sp-note"></p></div>` +
+        `<div class="sp-peak"><div class="sp-sky"><svg class="sp-range" role="group" aria-label="Mountain range. Each peak is one part of the map and each dot is a project. Higher means closer to done."></svg></div>` +
+        `<div class="sp-key"><span><i style="background:#cf2e20"></i>Next step is yours</span><span><i style="background:#ffce3a"></i>Next step is someone else’s</span><span><i style="background:#0a2f3b"></i>Paused or parked</span><span>Tap a peak to see its projects</span></div></div>`;
       const q = s => sec.querySelector(s);
-      const r = { sec, root: sec.firstElementChild, find: q('.sp-find'), svg: q('.sp-range'), gl: q('.sp-gl'), gone: q('.sp-gone'), seg: q('.sp-seg'), fams: q('.sp-fams'), note: q('.sp-note'), famEls: [], famIds: null };
+      const r = { sec, root: sec.firstElementChild, find: q('.sp-find'), svg: q('.sp-range'), gl: q('.sp-gl'), gone: q('.sp-gone'), yes: q('.sp-yes'), act: q('.sp-act'), map: q('.sp-map'), seg: q('.sp-seg'), fams: q('.sp-fams'), note: q('.sp-note') };
       if (root.ResizeObserver) new root.ResizeObserver(() => { if (st.M) drawRange(r, st.M.src.D); }).observe(r.svg);
       return r;
     },
@@ -105,7 +116,7 @@
       st.bound.add(sec);
       sec.addEventListener('click', onClick);
       /* lists opened or closed inside the drawer: remember them (toggle does not bubble, so catch it on the way down) */
-      sec.addEventListener('toggle', e => { const k = e.target.getAttribute && e.target.getAttribute('data-d'); if (k) { if (e.target.open) st.open.add(k); else st.open.delete(k); } }, true);
+      sec.addEventListener('toggle', e => { const k = e.target.getAttribute && e.target.getAttribute('data-d'); if (k) { if (e.target.open) { st.open.add(k); st.shut.delete(k); } else { st.open.delete(k); st.shut.add(k); } } }, true);
       /* the drawer itself: nothing is drawn while it is closed, so draw when it opens */
       const dr = sec.closest('details');
       if (dr) dr.addEventListener('toggle', () => { if (dr.open && st.M) RENDER[name](st.M); });
@@ -148,10 +159,43 @@
     svg.innerHTML = o;
   }
 
+  const project = (M, id) => M.projects.find(p => p.id === id);
+  const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+
+  /* ---- what waits on one word from the player: one question a card, a few at a time ---- */
+  function yesCard(M, a) {
+    const p = a.project, id = esc(a.pr), writing = st.change === a.pr;
+    return `<article class="sp-ask" data-ask="${id}"><p class="sp-from">${esc(p.name)}</p><h4>${esc(a.q)}</h4><p>${esc(a.w)}${p.u ? ` <a href="${esc(p.u)}" target="_blank" rel="noopener">Look at it</a>` : ''}</p>` +
+      (writing ? `<label class="sp-say">What should Claude know?<textarea data-note="${id}" maxlength="600"></textarea></label><div class="sp-row"><button type="button" class="sp-go" data-ans="change" data-pr="${id}" data-k="ans:${id}">Save it</button><button type="button" data-change-off data-k="chgoff:${id}">Back</button></div>`
+        : `<div class="sp-row"><button type="button" class="sp-go" data-ans="yes" data-pr="${id}" data-k="yes:${id}">${esc(a.yes || 'Yes')}</button><button type="button" data-change-on="${id}" data-k="chgon:${id}">${esc(a.change || 'Change one thing')}</button>${a.stay ? '' : `<button type="button" data-ans="letgo" data-pr="${id}" data-k="go:${id}">Let it go</button>`}</div>`) + '</article>';
+  }
+  const SAID = { yes: 'Yes', change: 'Change', letgo: 'Let go' };
+  function answered(M) { return M.projects.filter(p => p.answer).sort((a, b) => (a.answer.at < b.answer.at ? 1 : -1)); }
+  function yesHTML(M) {
+    const C = M.cards, shown = st.every ? C : C.slice(0, FEW), more = C.length - shown.length, A = answered(M);
+    const head = C.length ? `<h3>Needs your yes</h3><p class="sp-lead">${C.length === 1 ? 'One thing waits' : `${C.length} things wait`} on a word from you. Answer one, or none today.</p>`
+      : '<h3>Nothing needs your yes</h3><p class="sp-lead">You’ve answered everything that was waiting.</p>';
+    return head + (shown.length ? `<div class="sp-asks">${shown.map(a => yesCard(M, a)).join('')}</div>` : '') +
+      (more > 0 ? `<button type="button" class="sp-more" data-every="1" data-k="every">Show the other ${more}</button>` : st.every && C.length > FEW ? '<button type="button" class="sp-more" data-every="" data-k="every">Show fewer</button>' : '') +
+      (A.length ? `<details data-d="answers"><summary>${A.length === 1 ? 'One answer' : `${A.length} answers`} saved</summary><ul class="sp-ans">${A.map(p => `<li><div><b>${esc(p.name)}.</b> ${SAID[p.answer.a]}${p.answer.note ? `: ${esc(p.answer.note)}` : ''}</div><button type="button" data-unans="${esc(p.id)}" data-k="un:${esc(p.id)}">${p.answer.a === 'letgo' ? 'Bring it back' : 'Undo'}</button></li>`).join('')}</ul></details>` +
+        '<button type="button" class="sp-more" data-copyans data-k="copyans">Copy my answers for Claude</button>' : '');
+  }
+  /* the answers as words to paste: what each question was and what the player said */
+  function answersText(M) {
+    return 'My answers from the map:\n' + answered(M).map(p => `${p.name}: ${p.answer.a !== 'letgo' && p.answer.q ? p.answer.q + ' ' : ''}${p.answer.a === 'letgo' ? 'Let it go.' : p.answer.a === 'yes' ? 'Yes.' : p.answer.note}`).join('\n');
+  }
+
+  /* ---- three projects at a time ---- */
+  function activeHTML(M) {
+    const L = M.active.map(id => project(M, id)), free = M.slots - L.length, mine = Array.isArray(M.settings.active);
+    return `<h3>Active now</h3><p class="sp-lead">${mine ? 'Three at a time, so each one moves.' : 'Three at a time, so each one moves. These are my suggestion, so change any of them.'}${free > 0 ? ` ${free === 1 ? 'One place is' : free === 2 ? 'Two places are' : 'All three places are'} open. Open a project in the map below and press “Make it active”.` : ''}</p>` +
+      `<div class="sp-grid">${L.map(p => projectHTML(M, p, 'a')).join('')}</div>`;
+  }
+
   /* the open task to do next for one goal: today's list first, then deadlines, then the page's order, long ones last */
   function nextTask(M, gid) {
     const D = M.src.D, off = offSet(D);
-    const rank = t => (off.paused.has(t.p) || off.parked.has(t.p) || t.id in off.moved ? 10 : 0) + (isDealt(M, t.id) ? 0 : t.due ? 1 : t.lv === 'hard' ? 3 : 2);
+    const rank = t => (off.paused.has(t.p) || off.parked.has(t.p) || t.id in off.moved || M.pick.off.includes(t.id) || M.pick.gone.includes(t.pr) || (t.after && !M.isDone(t.after)) ? 10 : 0) + (isDealt(M, t.id) ? 0 : t.due ? 1 : t.lv === 'hard' ? 3 : 2);
     return D.tasks.filter(t => t.g === gid && !M.isDone(t.id)).map((t, i) => ({ t, i, r: rank(t) }))
       .sort((a, b) => a.r - b.r || (a.t.due && b.t.due && a.t.due !== b.t.due ? (a.t.due < b.t.due ? -1 : 1) : a.i - b.i))
       .map(x => x.t)[0] || null;
@@ -171,66 +215,65 @@
     return off.length ? 'Dropped: ' + off.map(g => `<button type="button" data-back="${esc(g.id)}" data-k="back:${esc(g.id)}">Bring back “${esc(g.t)}”</button>`).join('') : '';
   }
 
-  function projectHTML(p, key) {
-    return `<article class="sp-p"><div class="sp-a"><h5>${esc(p.name)}</h5><b>${p.pc}%</b></div>` +
-      `<div class="sp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pc}" aria-label="${esc(p.name)}"><i class="${p.est ? 'sp-est' : ''}" style="width:${p.pc}%"></i></div>` +
-      `<p class="sp-c">${esc(p.c)}</p><p class="sp-n"><span class="sp-tag sp-${esc(p.who)}">${esc(WHO[p.who] || p.who)}</span>${esc(p.n)}</p>` +
-      `<details data-d="p:${esc(key)}"><summary>What’s left</summary><div class="sp-d"><p>${esc(p.l)}</p><p class="sp-c">Last moved ${esc(p.m)}.${p.u ? ` <a href="${esc(p.u)}" target="_blank" rel="noopener">Open it</a>` : ''}</p></div></details></article>`;
+  /* One project: what the next step is and what is left, in words. The number and the history are inside. */
+  function projectHTML(M, p, key) {
+    const id = esc(p.id), T = p.tasks, k = `${key}:${id}`, isOn = p.state === 'active', gone = p.state === 'gone';
+    const btn = gone ? `<button type="button" data-unans="${id}" data-k="${k}:back">Bring it back</button>`
+      : (isOn ? `<button type="button" data-active="" data-pr="${id}" data-k="${k}:off">Make room, put it down</button>`
+        : p.state === 'done' ? '' : `<button type="button" data-active="1" data-pr="${id}" data-k="${k}:on">Make it active</button>`) +
+        (p.state === 'done' || p.stay ? '' : `<button type="button" data-ans="letgo" data-pr="${id}" data-k="${k}:go">Let it go</button>`);
+    const n = p.open, sum = n ? `${n} open ${n === 1 ? 'task' : 'tasks'} and the details` : 'The details';
+    return `<article class="sp-p" data-p="${id}"><h5>${esc(p.name)}</h5>` +
+      (gone ? '<p class="sp-n">You let this one go. Nothing here is lost.</p>'
+        : `<p class="sp-n"><span class="sp-tag sp-${esc(p.who)}">${esc(WHO[p.who] || p.who)}</span>${esc(p.n)}</p><p class="sp-left"><b>Left:</b> ${esc(p.l)}</p>`) +
+      `<details data-d="${esc(key)}:${id}"><summary>${sum}</summary><div class="sp-d">${gone ? `<p>${esc(p.n)}</p><p><b>Left:</b> ${esc(p.l)}</p>` : ''}${T.length ? `<ul class="sp-tl">${T.map(t => taskHTML(M, t)).join('')}</ul>` : ''}` +
+      `<p class="sp-c">${esc(p.c)}. That’s ${p.pc}% built${p.est ? ', by my estimate' : ''}. Last moved ${esc(p.m)}. Part of ${esc(p.group)}.</p>` +
+      `<div class="sp-row">${p.u ? `<a class="sp-open" href="${esc(p.u)}" target="_blank" rel="noopener">Open it</a>` : ''}${btn}</div></div></details></article>`;
   }
 
   function taskHTML(M, t) {
-    const U = LOM.util, D = M.src.D, done = M.isDone(t.id), saved = M.src.ticks[t.id], own = saved ? !!saved.done : !!t.done;
+    const U = LOM.util, D = M.src.D, done = M.isDone(t.id), saved = M.src.ticks[t.id], own = saved ? !!saved.done : !!t.done, aside = !done && (M.settings.off || {})[t.id];
     const mv = M.move(t.id), today = M.today, when = M.when(t.id), id = esc(t.id), moved = (D.game && D.game.moved || {})[t.id];
     let meta = `${U.len(t.min)}, pays ${U.fmt(mv ? mv.v : U.value(t.min))}.`;
     if (done) {
-      const cover = !own && t.in ? D.tasks.find(x => x.id === t.in) : null;
+      const cover = !own && t.in && M.isDone(t.in) ? D.tasks.find(x => x.id === t.in) : null;
       meta = cover ? `Covered by “${esc(cover.t)}”${isDate(when) ? ', done ' + monthDay(when) : ''}.` : `Done${isDate(when) ? ' ' + monthDay(when) : ''}.`;
     } else if (t.due) meta += ` <span class="sp-due">${t.due < today ? 'Planned for ' + U.nice(t.due).split(', ')[1] : t.due === today ? 'Due today' : 'By ' + U.nice(t.due)}.</span>`;
     else meta = esc(meta);
-    const tags = (!done && isDealt(M, t.id) ? '<span class="sp-tag sp-in">In today’s list</span>' : '') + (!done && t.lv === 'hard' ? '<span class="sp-tag">A long one</span>' : '');
+    const tags = (aside ? `<span class="sp-tag">${aside.a === 'drop' ? 'Dropped' : 'Parked'}</span>` : '') + (!done && isDealt(M, t.id) ? '<span class="sp-tag sp-in">In today’s list</span>' : '') + (!done && t.lv === 'hard' ? '<span class="sp-tag">A long one</span>' : '');
     const to = moved && M.move(moved);
     const note = to && !done ? `<span class="sp-tn">This is now a Me move under ${esc(to.p)}. Ticking it there ticks this too.</span>` : '';
     const body = `<span class="sp-tt">${esc(t.t)}</span><span class="sp-tm">${meta}</span>${tags ? `<span class="sp-tags">${tags}</span>` : ''}${note}`;
     return `<li class="sp-t${done ? ' sp-done' : ''}"><button type="button" class="sp-tick" data-tick="${id}" data-k="t:${id}" aria-pressed="${done}" aria-label="${done ? 'Undo' : 'Mark done'}: ${esc(t.t)}">${CK}</button>` +
-      (done ? `<div class="sp-tb">${body}</div>` : `<button type="button" class="sp-tb" data-focus="${id}" data-k="o:${id}">${body}</button>`) + `</li>`;
-  }
-
-  function tasksHTML(M, key, T) {
-    if (!T.length) return '';
-    const open = T.filter(t => !M.isDone(t.id)).length, done = T.length - open;
-    const sum = open ? `${open} open ${open === 1 ? 'task' : 'tasks'}${done ? `, ${done} done` : ''}` : T.length === 1 ? 'Its one task is done' : `All ${T.length} tasks done`;
-    return `<details class="sp-tasks" data-d="t:${esc(key)}"><summary>${sum}</summary><ul>${T.map(t => taskHTML(M, t)).join('')}</ul></details>`;
-  }
-
-  function famHTML(M, f) {
-    const D = M.src.D, off = offSet(D), ok = p => st.filter === 'all' || p.who === st.filter;
-    const L = f.ps.map((p, i) => [p, i]).filter(x => ok(x[0]));
-    if (!L.length) return '';
-    const state = off.paused.has(f.t) ? 'Paused' : off.parked.has(f.t) ? 'Parked' : '';
-    const T = st.filter === 'all' || st.filter === 'you' ? D.tasks.filter(t => t.p === f.t) : [];
-    return `<div class="sp-fh"><h4>${esc(f.t)}${state ? ` <span class="sp-tag sp-state">${state}</span>` : ''}</h4><span>${L.length} ${L.length === 1 ? 'project' : 'projects'}</span></div>` +
-      (state ? `<p class="sp-c sp-why">${state}. Its tasks are not dealt into today’s moves.</p>` : '') +
-      `<div class="sp-grid">${L.map(x => projectHTML(x[0], f.id + '/' + x[1])).join('')}</div>` + tasksHTML(M, f.id, T);
+      (done ? `<div class="sp-tb">${body}</div>` : `<button type="button" class="sp-tb" data-focus="${id}" data-k="o:${id}">${body}</button>`) + (aside ? `<button type="button" class="sp-bk" data-aside-back="${id}" data-k="ab:${id}">Bring it back</button>` : '') + `</li>`;
   }
 
   function renderProjects(M) {
     const r = mount('projects'); if (!r || closed(r.sec)) return;
-    const D = M.src.D, all = D.fams.flatMap(f => f.ps), near = all.filter(p => p.pc >= 80), nearYou = near.filter(p => p.who === 'you');
-    text(r.find, `${all.length} projects and ideas. ${near.length} are 80% built or more, and ${nearYou.length} of those wait on a look or a yes from you.`);
-    drawRange(r, D);
+    const D = M.src.D, all = M.projects, areas = new Set(D.fams.map(f => f.id));
+    if (st.filter !== 'all' && !areas.has(st.filter)) st.filter = 'all';
+    if (st.change && !M.cards.some(a => a.pr === st.change)) st.change = null;
+    const old = r.yes.querySelector('[data-note]'), typed = old && old.value, busy = old && root.document.activeElement === old;
+    if (put(r.yes, yesHTML(M)) && typed) { const f = r.yes.querySelector(`[data-note="${old.getAttribute('data-note')}"]`); if (f) { f.value = typed; if (busy) f.focus({ preventScroll: true }); } }
+    put(r.act, activeHTML(M));
     put(r.gl, goalsHTML(M)); put(r.gone, goneHTML(M));
-    r.seg.querySelectorAll('[data-f]').forEach(b => attr(b, 'aria-pressed', b.getAttribute('data-f') === st.filter));
-    const ids = D.fams.map(f => f.id).join('|');
-    if (r.famIds !== ids) {
-      r.fams.innerHTML = D.fams.map(f => `<section class="sp-fam" id="${esc(f.id)}"></section>`).join('') + '<section class="sp-fam"></section>';
-      r.famEls = [...r.fams.children]; r.famIds = ids;
-    }
-    D.fams.forEach((f, i) => { const el = r.famEls[i], h = famHTML(M, f); put(el, h); el.hidden = !h; });
-    /* tasks whose group is not on the map (none today): still listed, so nothing can go missing */
-    const titles = new Set(D.fams.map(f => f.t)), loose = D.tasks.filter(t => !titles.has(t.p)), le = r.famEls[D.fams.length];
-    const lh = loose.length && (st.filter === 'all' || st.filter === 'you') ? `<div class="sp-fh"><h4>Other tasks</h4><span></span></div>` + tasksHTML(M, '_loose', loose) : '';
-    put(le, lh); le.hidden = !lh;
-    text(r.note, `Last updated ${D.updated}. A solid bar is a real count, and the line under it says of what. A striped bar is Claude’s estimate, because there was nothing to count. A full bar means it’s built, not that people have seen it.`);
+    const turn = all.filter(p => ['yes', 'active', 'next'].includes(p.state) && p.who === 'you').length, area = D.fams.find(f => f.id === st.filter), off = offSet(D);
+    text(r.find, !area ? `${all.length} projects and ideas, by whose turn it is. ${turn} wait on you, and the rest can wait.`
+      : `${area.t}: ${area.ps.length} ${area.ps.length === 1 ? 'project' : 'projects'}.${off.paused.has(area.t) || off.parked.has(area.t) ? ` ${off.paused.has(area.t) ? 'Paused' : 'Parked'}, so its tasks stay out of today’s moves unless you make a project active.` : ''}`);
+    put(r.seg, [['all', 'All'], ...D.fams.map(f => [f.id, f.s])].map(f => `<button type="button" data-f="${esc(f[0])}" data-k="f:${esc(f[0])}" aria-pressed="${st.filter === f[0]}">${esc(f[1])}</button>`).join(''));
+    const key = k => `g:${st.filter}:${k}`;   /* each filter remembers its own open groups */
+    const inArea = p => st.filter === 'all' || p.fam === st.filter;
+    const groups = GROUPS.map(([k, t, w]) => {
+      const L = all.filter(p => inArea(p) && (k === 'done' ? p.state === 'done' || p.state === 'gone' : p.state === k)); if (!L.length) return '';
+      return `<details class="sp-fam" data-g="${k}" data-d="${key(k)}"${st.filter !== 'all' || k === 'next' ? ' open' : ''}><summary class="sp-fh"><h4>${t}</h4><span>${L.length} ${L.length === 1 ? 'project' : 'projects'}</span></summary>${w ? `<p class="sp-c sp-why">${w}</p>` : ''}` +
+        (k === 'active' ? `<p class="sp-why">${esc(list(L.map(p => p.name)))}. ${L.length === 1 ? 'It’s' : 'They’re'} open at the top of this page.</p>` : `<div class="sp-grid">${L.map(p => projectHTML(M, p, 'm')).join('')}</div>`) + '</details>';
+    });
+    /* tasks that belong to no single project are still listed, so nothing can go missing */
+    const has = new Set(all.map(p => p.id)), fam = D.fams.find(f => f.id === st.filter), loose = D.tasks.filter(t => !has.has(t.pr) && (!fam || t.p === fam.t));
+    if (loose.length) groups.push(`<details class="sp-fam" data-g="loose" data-d="${key('loose')}"${st.filter !== 'all' ? ' open' : ''}><summary class="sp-fh"><h4>Other tasks</h4><span>${loose.length} ${loose.length === 1 ? 'task' : 'tasks'}</span></summary><ul class="sp-tl">${loose.map(t => taskHTML(M, t)).join('')}</ul></details>`);
+    put(r.fams, groups.join(''));
+    text(r.note, `Last updated ${D.updated}. The percent inside each project is a real count unless it says it’s an estimate. Built means built, not that people have seen it.`);
+    drawRange(r, D);
   }
 
   /* ---------- Me ---------- */
@@ -366,6 +409,7 @@
     const row = extra => `<p class="sp-err" role="alert"></p><div class="sp-row"><button type="button" class="sp-pri" data-save>Save</button>${extra}<button type="button" data-cancel>Cancel</button></div>`;
     if (kind === 'goal') d.innerHTML = `<div class="sp-b"><h2 id="sp-goal-h">Change this goal</h2><label for="sp-goal-t">The goal<textarea id="sp-goal-t" maxlength="120"></textarea></label><label for="sp-goal-by">How you’ll know, and by when<textarea id="sp-goal-by" maxlength="160"></textarea></label><label for="sp-goal-y">The line for the whole year<textarea id="sp-goal-y" maxlength="160"></textarea></label>${row('<button type="button" data-drop>Drop this goal</button>')}</div>`;
     else if (kind === 'area') d.innerHTML = `<div class="sp-b"><h2 id="sp-area-h"></h2><label for="sp-area-t">This month’s target, in words<textarea id="sp-area-t" maxlength="120"></textarea></label><label for="sp-area-n">The number to reach this month<input id="sp-area-n" type="number" inputmode="numeric" min="1" max="9999" step="1"></label><label for="sp-area-y">The line for the whole year<textarea id="sp-area-y" maxlength="160"></textarea></label><div class="sp-mf"></div>${row('')}</div>`;
+    else if (kind === 'copy') d.innerHTML = '<div class="sp-b"><div class="sp-x"><h2 id="sp-copy-h">Your answers</h2><button type="button" data-cancel>Close</button></div><p>Copy these words and paste them to Claude.</p><textarea readonly rows="8" aria-labelledby="sp-copy-h"></textarea></div>';
     else d.innerHTML = `<div class="sp-b"><div class="sp-x"><h2 id="sp-wins-h">Everything you finished</h2><button type="button" data-cancel>Close</button></div><div class="sp-wl"></div></div>`;
     d.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -438,6 +482,8 @@
   /* the shell owns claude.hot and asks for this through LOM.spaces.snapshot / restore */
   function hookHot() {}
   function snapshot() {
+    const n = st.change && st.secs.projects && st.secs.projects.yes.querySelector('[data-note]');
+    if (n) return { sp: { kind: 'note', id: st.change, t: n.value } };
     const f = st.form, d = f && st.dlg[f.kind]; if (!f || !d || !d.open) return {};
     if (f.kind === 'goal') return { sp: { kind: 'goal', id: f.id, t: field(d, 'sp-goal-t').value, by: field(d, 'sp-goal-by').value, y: field(d, 'sp-goal-y').value } };
     if (f.kind === 'area') return { sp: { kind: 'area', id: f.id, t: field(d, 'sp-area-t').value, n: field(d, 'sp-area-n').value, y: field(d, 'sp-area-y').value, moves: Object.fromEntries([...d.querySelectorAll('[data-move]')].map(el => [el.getAttribute('data-move'), el.value])) } };
@@ -446,7 +492,8 @@
   function restore() {
     const s = st.restore; if (!s || !st.M) return;
     st.restore = null;
-    if (s.sp && s.sp.kind === 'goal') openGoal(s.sp.id, s.sp);
+    if (s.sp && s.sp.kind === 'note') { st.change = s.sp.id; st.every = true; renderProjects(st.M); const f = st.secs.projects && st.secs.projects.yes.querySelector('[data-note]'); if (f) f.value = s.sp.t || ''; }
+    else if (s.sp && s.sp.kind === 'goal') openGoal(s.sp.id, s.sp);
     else if (s.sp && s.sp.kind === 'area') openArea(s.sp.id, s.sp);
     else if (s.eg) openGoal(s.eg, s);          /* the shape the old page saved */
   }
@@ -459,6 +506,7 @@
     const dealt = isDealt(M, id), on = kind === 'me' ? !M.doneToday(id) : dealt ? !M.doc.done[id] : !M.isDone(id);
     if (kind === 'task' && !on) {
       const t = M.src.D.tasks.find(x => x.id === id), saved = M.src.ticks[id], own = saved ? !!saved.done : !!(t && t.done), cover = t && t.in && !own && M.src.D.tasks.find(x => x.id === t.in);
+      if (!own && t && t.parts && !cover) return say('This one is covered by its parts. Undo one of those to open it again.');
       if (cover) return say(`This one is covered by “${cover.t}”. Undo that one to open it again.`);
     }
     const it = M.item(id), { SK, lvl } = LOM.model;
@@ -475,15 +523,36 @@
     }
   }
 
+  async function copyAnswers(M) {
+    const t = answersText(M);
+    try { await root.navigator.clipboard.writeText(t); say('Copied. Paste it to Claude.'); }
+    catch (e) { const d = dialog('copy'); d.querySelector('textarea').value = t; show(d); d.querySelector('textarea').select(); }
+  }
+
   function jump(id) {
     const r = mount('projects'); if (!r) return false;
     const D = st.M && st.M.src.D; if (!D || !D.fams.some(f => f.id === id)) return false;
     const dr = r.sec.closest('details'); if (dr && !dr.open) dr.open = true;
-    if (st.filter !== 'all') st.filter = 'all';
+    st.filter = id;
     renderProjects(st.M);
-    const el = r.famEls[D.fams.findIndex(f => f.id === id)];
+    const el = r.map;
     if (el && el.scrollIntoView) el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
     return true;
+  }
+
+  /* after an answer the card is gone: the keyboard goes to the next card, or to the heading's first button */
+  function toCard() { const r = st.secs.projects, b = r && r.yes.querySelector('.sp-ask button, button, summary'); if (b) b.focus({ preventScroll: true }); }
+  function answer(id, a) {
+    const M = st.M, p = project(M, id), r = st.secs.projects, inCard = r && r.yes.contains(root.document.activeElement);
+    let note = '';
+    if (a === 'change') { const f = r && r.yes.querySelector('[data-note]'); note = f ? f.value.trim() : ''; if (!note) { say('Write a few words first.'); if (f) f.focus(); return; } }
+    const before = M.price, name = p.name;
+    st.change = null;
+    if (!act('answer', id, a, note)) return;
+    const up = st.M.price - before, u = LOM.util;
+    say(a === 'letgo' ? `${name} is let go. You can bring it back any time.` : `Saved.${up > 0 ? ` ${u.fmtSigned(up)} on the price.` : ''}`);
+    call('chime', false);
+    if (inCard) toCard();
   }
 
   function onClick(e) {
@@ -495,6 +564,18 @@
     if (b.hasAttribute('data-tick')) tick(g('data-tick'), b);
     else if (b.hasAttribute('data-focus')) call('openFocus', g('data-focus'));
     else if (b.hasAttribute('data-f')) { st.filter = g('data-f'); renderProjects(M); }
+    else if (b.hasAttribute('data-ans')) answer(g('data-pr'), g('data-ans'));
+    else if (b.hasAttribute('data-unans')) { if (act('unanswer', g('data-unans'))) say('It’s open again.'); }
+    else if (b.hasAttribute('data-change-on')) { st.change = g('data-change-on'); renderProjects(M); const f = st.secs.projects.yes.querySelector('[data-note]'); if (f) f.focus(); }
+    else if (b.hasAttribute('data-change-off')) { const k = 'chgon:' + st.change; st.change = null; renderProjects(M); const n = st.secs.projects.yes.querySelector(sel(k)); if (n) n.focus({ preventScroll: true }); }
+    else if (b.hasAttribute('data-every')) { st.every = !!g('data-every'); renderProjects(M); }
+    else if (b.hasAttribute('data-copyans')) copyAnswers(M);
+    else if (b.hasAttribute('data-active')) {
+      const on = !!g('data-active'), p = project(M, g('data-pr'));
+      if (on && M.active.length >= M.slots) say(`Three are active already. Put one down first: ${list(M.active.map(id => project(M, id).name))}.`);
+      else if (act('setActive', p.id, on)) say(on ? `${p.name} is active.` : `${p.name} is back on the map, and its place is open.`);
+    }
+    else if (b.hasAttribute('data-aside-back')) { if (act('putAside', g('data-aside-back'), null)) say('It’s back.'); }
     else if (b.hasAttribute('data-edit')) openGoal(g('data-edit'));
     else if (b.hasAttribute('data-back')) { if (act('setGoal', g('data-back'), { gone: false })) say('It’s back'); }
     else if (b.hasAttribute('data-change')) openArea(g('data-change'));

@@ -3,7 +3,7 @@
   const util = (typeof module !== 'undefined' && module.exports && typeof require === 'function')
     ? require('./util.js') : root.LOM.util;
 
-  const P_KEYS = ['w', 'u', 'ul', 'to', 'say', 'due', 'g', 'lv', 'in'];
+  const P_KEYS = ['w', 'u', 'ul', 'to', 'say', 'due', 'g', 'lv', 'in', 'pr', 'after', 'parts', 'small'];
   const M_KEYS = ['w', 'u', 'ul', 'to', 'say', 'n', 'ask'];
   const copy = (from, keys, into) => { for (const k of keys) if (from[k] !== undefined) into[k] = from[k]; return into; };
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
@@ -23,10 +23,37 @@
 
   /* ---- project moves ---- */
 
-  /* A task forDay may deal: not done, not on a paused or parked project, not moved to the Me side. */
-  function allowed(D, isDone) {
-    const g = D.game || {}, off = new Set([...(g.paused || []), ...(g.parked || [])]);
-    return t => !isDone(t.id) && !off.has(t.p) && !has(g.moved, t.id);
+  /* `pick` is what the player chose: {active, gone: project ids, off: task ids put aside}. Without one, the data block's active three. */
+  const LOT = 3;          /* days a main move may lead the list before the page asks about it */
+  const setOf = x => new Set(x || []);
+  const normPick = (D, pick) => ({ active: setOf((pick && pick.active) || (D.game && D.game.active)), gone: setOf(pick && pick.gone), off: setOf(pick && pick.off) });
+
+  /* A task forDay may deal: not done, not put aside, its turn has come, its project not let go,
+     not on a paused or parked group (unless its own project is active), not moved to the Me side. */
+  function allowed(D, isDone, pick) {
+    const g = D.game || {}, off = new Set([...(g.paused || []), ...(g.parked || [])]), k = normPick(D, pick);
+    return t => !isDone(t.id) && !(off.has(t.p) && !k.active.has(t.pr)) && !has(g.moved, t.id)
+      && !k.off.has(t.id) && !k.gone.has(t.pr) && !(t.after && !isDone(t.after));
+  }
+
+  const projectsById = D => new Map((D.fams || []).flatMap(f => f.ps || []).filter(p => p.id).map(p => [p.id, p]));
+  /* a project that is built, or nearly, and waits on the player */
+  const nearDone = p => !!p && p.pc >= 80 && p.who === 'you';
+
+  /* The main project move of each recent day, newest first. Rest days and days led by a Me move do not count. */
+  function mains(recent) {
+    const L = (Array.isArray(recent) ? recent : Object.keys(recent || {}).sort().map(k => recent[k])).filter(Boolean);
+    return L.reverse().map(doc => ({ date: doc.date, m: !doc.rest && (doc.deal || []).find(m => m && m.cat && m.side !== 'M') })).filter(x => x.m).map(x => ({ id: x.m.id, date: x.date }));
+  }
+  /* open moves that led the list three days and are still open: they stop leading, and the page asks about them */
+  function stuckIds(recent, isDone) {
+    const n = new Map(); for (const x of mains(recent)) n.set(x.id, (n.get(x.id) || 0) + 1);
+    return [...n].filter(([id, k]) => k >= LOT && !isDone(id)).map(x => x[0]);
+  }
+  /* yesterday's main move, when it is still open and has not led for three days */
+  function carried(recent, isDone) {
+    const x = mains(recent)[0];
+    return x && !isDone(x.id) && !stuckIds(recent, isDone).includes(x.id) ? x : null;
   }
 
   /* The old page's rotation: the list starts `per` places later every day since D.start. */
@@ -37,20 +64,40 @@
 
   const isDue = (t, date) => !!t.due && t.due <= util.shift(date, 1);
 
-  /* Due by tomorrow first (earliest first), then the rotation. A move dealt on a recent day
-     waits behind every move that was not, unless it is due: those come back until done. */
-  function order(D, date, L, per, ok, seen) {
-    const R = rot(D, date, L, per).filter(ok);
-    const due = R.filter(t => isDue(t, date)).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
-    const rest = R.filter(t => !isDue(t, date));
-    return [...due, ...rest.filter(t => !seen.has(t.id)), ...rest.filter(t => seen.has(t.id))];
+  /* Why a task comes when it does. Lower comes first: a first step the player wrote, yesterday's main move, due by tomorrow,
+     a project one step from done, an active project, then everything else. */
+  const TIERS = ['small', 'carry', 'due', 'near', 'active', 'next'];
+  function tierOf(D, date, x) {
+    const P = projectsById(D);
+    return t => (t.small ? 'small' : x.carry && x.carry.id === t.id ? 'carry' : isDue(t, date) ? 'due'
+      : nearDone(P.get(t.pr)) ? 'near' : x.pick.active.has(t.pr) ? 'active' : 'next');
   }
 
-  function lists(D, date, isDone, seen) {
-    const T = D.tasks || [], ok = allowed(D, isDone);
+  /* In tier order, and inside a tier the rotation, with a move dealt on a recent day behind every move that was not,
+     the latest last.
+     Due moves go by date and keep coming back. A move that led for three days waits behind its own kind. */
+  function order(D, date, L, per, ok, x) {
+    const tier = tierOf(D, date, x), key = new Map();
+    rot(D, date, L, per).filter(ok).forEach((t, i) => {
+      const k = tier(t), stuck = x.stuck.includes(t.id) ? 1 : 0, due = k === 'due';
+      key.set(t, [stuck && !due ? 9 : TIERS.indexOf(k), stuck, due ? t.due : '', due ? 0 : x.seen.get(t.id) || 0, i]);
+    });
+    return [...key.keys()].sort((a, b) => {
+      const p = key.get(a), q = key.get(b);
+      for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return p[i] < q[i] ? -1 : 1;
+      return 0;
+    });
+  }
+
+  function lists(D, date, isDone, recent, pick) {
+    const T = D.tasks || [], ok = allowed(D, isDone, pick);
+    const x = { pick: normPick(D, pick), seen: seenIds(recent), carry: carried(recent, isDone), stuck: stuckIds(recent, isDone) };
+    const tier = tierOf(D, date, x);
     return {
-      norm: order(D, date, T.filter(t => t.lv !== 'hard'), 3, ok, seen),
-      hard: order(D, date, T.filter(t => t.lv === 'hard'), 2, ok, seen),
+      x,
+      active: t => tier(t) === 'active', free: t => ['near', 'next'].includes(tier(t)),
+      norm: order(D, date, T.filter(t => t.lv !== 'hard'), 3, ok, x),
+      hard: order(D, date, T.filter(t => t.lv === 'hard'), 2, ok, x),
     };
   }
 
@@ -67,23 +114,33 @@
     return out;
   }
 
-  function projects(size, norm, hard) {
+  function projects(size, norm, hard, x) {
     const out = [];
+    /* what leads the list whatever the day's size, when it fits the size: the player's own first step, or yesterday's main move */
+    const lead = [...norm, ...(size === 'free' ? hard : [])].filter(t => t.small || (x.carry && t.id === x.carry.id)).filter(t => size !== 'ten' || short(t));
+    take(out, lead.sort((a, b) => (b.small ? 1 : 0) - (a.small ? 1 : 0)), 1);
     if (size === 'ten') {
       take(out, norm.filter(short), 2);
       take(out, byMin([...norm, ...hard]), 2);
     } else if (size === 'free') {
-      take(out, hard, 1);
+      if (!out.some(t => t.lv === 'hard')) take(out, hard, out.length + 1);
       take(out, norm, 3);
     } else take(out, norm, 3);
+    /* one of the three is always from an active project, unless deadlines fill the day */
+    if (size !== 'ten' && out.length === 3 && !out.some(x.active) && x.free(out[2])) {
+      const two = out.slice(0, 2), t = take(two.slice(), norm.filter(x.active), 3)[2];
+      if (t) out[2] = t;
+    }
+    /* a move that already led for three days is never the main one while another is dealt */
+    const i = out.findIndex(t => !x.stuck.includes(t.id));
+    if (i > 0) out.unshift(...out.splice(i, 1));
     return out;
   }
 
-  /* ids dealt on the recent days. Takes a list of day docs or an object of them by date. */
+  /* ids dealt on the recent days, each with how lately: the higher, the later. Takes a list of day docs or an object of them by date. */
   function seenIds(recent) {
-    const s = new Set();
-    for (const doc of Array.isArray(recent) ? recent : Object.values(recent || {}))
-      for (const m of (doc && doc.deal) || []) if (m && m.id) s.add(m.id);
+    const s = new Map(), L = Array.isArray(recent) ? recent : Object.keys(recent || {}).sort().map(k => recent[k]);
+    L.forEach((doc, i) => { for (const m of (doc && doc.deal) || []) if (m && m.id) s.set(m.id, i + 1); });
     return s;
   }
 
@@ -116,27 +173,29 @@
 
   /* ---- the interface ---- */
 
-  function forDay({ D, date, size, isDone, state, recent }) {
+  function forDay({ D, date, size, isDone, state, recent, pick }) {
     const cat = catalogue(D), done = isDone || never;
-    const { norm, hard } = lists(D, date, done, seenIds(recent));
+    const { norm, hard, x, active, free } = lists(D, date, done, recent, pick);
     const deal = [
-      ...projects(size, norm, hard).map(t => t.id),
+      ...projects(size, norm, hard, { ...x, active, free }).map(t => t.id),
       ...meIds(D, date, size, cat),
     ].map(id => { const m = cat.get(id); return { id, side: m.side, v: m.v, cat: false }; });
 
-    /* One catalyst: the first project move, or the keystone once Me has been red two days. */
+    /* One main move, and it carries the catalyst: the first project move. Once the Me line has been still for two days it is
+       the weekday's Me move, which can be done today. The keystone is asked about last night, so it leads only when nothing else can. */
     const key = D.me && D.me.keystone, at = f => deal.findIndex(f);
-    let c = state && state.runM >= 2 ? at(m => m.id === key) : -1;
+    let c = state && state.runM >= 2 ? at(m => m.side === 'M' && m.id !== key) : -1;
+    if (c < 0 && state && state.runM >= 2) c = at(m => m.id === key);
     if (c < 0) c = at(m => m.side === 'P');
     if (c < 0) c = at(m => m.id === key);
     if (c < 0 && deal.length) c = 0;
-    if (c >= 0) deal[c].cat = true;
+    if (c >= 0) { deal[c].cat = true; if (deal[c].id !== key) deal.unshift(...deal.splice(c, 1)); }
 
     const count = s => deal.filter(m => m.side === s).length;
     return { deal, quota: { P: Math.min(2, count('P')), M: Math.min(1, count('M')) } };
   }
 
-  function swap({ D, date, doc, id, isDone }) {
+  function swap({ D, date, doc, id, isDone, pick, recent }) {
     if (!doc || (doc.swaps || 0) >= 1) return null;
     const dealt = doc.deal || [], old = dealt.find(m => m.id === id);
     if (!old || on(doc.done, id)) return null;
@@ -145,7 +204,7 @@
     let from;
     if (old.side === 'M') from = meOrder(D, date, cat);
     else {
-      const { norm, hard } = lists(D, date, done, new Set());
+      const { norm, hard } = lists(D, date, done, recent, pick);
       const first = doc.size === 'ten' ? [...norm.filter(short), ...byMin(norm.filter(t => !short(t)))] : norm;
       const stay = dealt.filter(m => m.id !== id).map(m => cat.get(m.id)).filter(Boolean);
       const wasHard = (cat.get(id) || {}).lv === 'hard';
@@ -162,18 +221,31 @@
     return settings && settings.workdaysTen && wd >= 1 && wd <= 5 ? 'ten' : 'normal';
   }
 
-  function smallestFix({ D, isDone, doc }) {
+  function smallestFix({ D, isDone, doc, pick }) {
     const cat = catalogue(D), done = isDone || never;
     const open = ((doc && doc.deal) || [])
       .map(m => cat.get(m.id))
       .filter(m => m && !on(doc.done, m.id) && !(m.side === 'P' && done(m.id)));
     if (open.length)
       return open.sort((a, b) => (a.ask ? 1 : 0) - (b.ask ? 1 : 0) || a.min - b.min || (a.side === b.side ? 0 : a.side === 'P' ? -1 : 1))[0];   /* a move answered tomorrow morning is the last resort */
-    const left = byMin((D.tasks || []).filter(allowed(D, done)));
+    const left = byMin((D.tasks || []).filter(allowed(D, done, pick)));
     return left.length ? cat.get(left[0].id) : null;
   }
 
-  const deal = { catalogue, forDay, swap, defaultSize, smallestFix };
+  /* Why the main move was picked, as a kind and what it needs to be said: {k, date?, project?}. */
+  function why({ D, date, id, isDone, recent, pick }) {
+    const t = (D.tasks || []).find(x => x.id === id); if (!t) return { k: 'me' };
+    const done = isDone || never, carry = carried(recent, done), k = tierOf(D, date, { pick: normPick(D, pick), carry })(t), p = projectsById(D).get(t.pr);
+    return { k, ...(k === 'carry' ? { date: carry.date } : {}), ...(p ? { project: p.name } : {}) };
+  }
+
+  /* the move to ask about: it led the list for three days and is still open */
+  function stuck({ D, isDone, recent, pick }) {
+    const done = isDone || never, ok = allowed(D, done, pick), T = new Map((D.tasks || []).map(t => [t.id, t]));
+    return stuckIds(recent, done).find(id => T.has(id) && ok(T.get(id)) && !T.get(id).small) || null;
+  }
+
+  const deal = { catalogue, forDay, swap, defaultSize, smallestFix, why, stuck, nearDone };
   root.LOM = root.LOM || {}; root.LOM.deal = deal;
   if (typeof module !== 'undefined') module.exports = deal;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

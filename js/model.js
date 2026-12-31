@@ -40,6 +40,10 @@
   });
   /* the settings doc, with every field present */
   const normSet = s => ({ ...s, lightsOut: typeof s.lightsOut === 'string' ? s.lightsOut : '', workdaysTen: !!s.workdaysTen, open: isDate(s.open) ? s.open : '', plan: isObj(s.plan) ? s.plan : {} });
+  /* the player's own choices about projects and moves, all kept in the settings doc:
+     answers {project: {a: 'yes' | 'change' | 'letgo', note, at, q}}, active [project], off {task: {a: 'park' | 'drop', at}}, small {task: {t, at}} */
+  const sub = (S, k) => (isObj(S[k]) ? S[k] : {});
+  const SLOTS = 3;
 
   function build({ D, ticks, goals, days, settings, now }) {
     const util = dep('util'), engine = dep('engine'), deal = dep('deal');
@@ -59,8 +63,11 @@
     const move = id => cat.get(id) || stones.get(id) || (me.has(id) ? { ...me.get(id), side: 'M', s: 'care' } : tasks.has(id) ? { ...byId(id), side: 'P', v: util.value(byId(id).min) } : null);
 
     /* the old page, unchanged: done and when for project tasks and milestones */
-    const isDone = i => (ticks[i] ? !!ticks[i].done : !!byId(i)?.done) || (!!byId(i)?.in && !!ticks[byId(i).in]?.done);
-    const when = i => (ticks[i]?.done ? ticks[i].day : byId(i)?.done || ticks[byId(i)?.in]?.day);
+    /* a whole counts when it is ticked itself or when every one of its parts is; a part counts when its whole is ticked */
+    const own = i => (ticks[i] ? !!ticks[i].done : !!byId(i)?.done);
+    const byParts = i => { const L = byId(i)?.parts; return !!L && L.length > 0 && L.every(own); };
+    const isDone = i => own(i) || byParts(i) || (!!byId(i)?.in && !!ticks[byId(i).in]?.done);
+    const when = i => (ticks[i]?.done ? ticks[i].day : byId(i)?.done || ticks[byId(i)?.in]?.day || (byParts(i) ? byId(i).parts.map(x => ticks[x]?.day || byId(x)?.done).sort().pop() : undefined));
     const GO = () => D.goals.map(g => {
       const m = goals[g.id];
       return { ...g, ...(m?.t ? { t: m.t, by: m.by, ...(typeof m.y === 'string' ? { y: m.y } : {}) } : {}), gone: !!m?.gone };
@@ -91,6 +98,40 @@
     const recent = [];
     for (let k = 7; k >= 1; k--) { const d = util.shift(today, -k); if (days[d]) recent.push({ ...normDoc(days[d]), date: d }); }
 
+    /* ---- projects: whose turn each one is, and what waits for a yes ---- */
+    const answers = sub(S, 'answers'), off = sub(S, 'off'), byPr = {};
+    D.tasks.forEach(t => { if (t.pr) (byPr[t.pr] = byPr[t.pr] || []).push(t); });
+    const asks = new Map((game.asks || []).map(a => [a.pr, a]));
+    /* an answer counts for the question it was given to. Letting a project go counts whatever is asked. */
+    const answerOf = id => { const x = answers[id], a = asks.get(id); return isObj(x) && (x.a === 'letgo' || (a && x.q === a.q)) ? x : null; };
+    const all = D.fams.flatMap(f => f.ps.map(p => ({ ...p, fam: f.id, group: f.t })));
+    const gone = all.filter(p => answerOf(p.id)?.a === 'letgo').map(p => p.id);
+    const known = new Set(all.map(p => p.id));
+    const ended = id => answerOf(id)?.a === 'yes' && !!asks.get(id).ends;
+    const active = (Array.isArray(S.active) ? S.active : game.active || []).filter((id, i, L) => known.has(id) && L.indexOf(id) === i && !gone.includes(id) && !ended(id)).slice(0, SLOTS);
+    const pick = { active, gone: [...gone, ...all.filter(p => ended(p.id)).map(p => p.id)], off: Object.keys(off).filter(k => isObj(off[k])) };
+    const still = [...(game.paused || []), ...(game.parked || [])];
+    const waiting = id => { const a = asks.get(id); return !!a && !answerOf(id) && !(a.task && !a.keep && isDone(a.task)); };
+    const openTasks = id => (byPr[id] || []).filter(t => !isDone(t.id) && !pick.off.includes(t.id));
+    const stateOf = p => {
+      const x = answerOf(p.id);
+      if (x && x.a === 'letgo') return 'gone';
+      if (ended(p.id)) return 'done';
+      if (active.includes(p.id)) return 'active';
+      if (waiting(p.id)) return 'yes';
+      if (p.who === 'off' && p.pc >= 100) return 'done';
+      if (p.who === 'off' || still.includes(p.group)) return 'parked';
+      if (p.who !== 'you') return 'waiting';
+      if (asks.has(p.id) && !openTasks(p.id).length) return 'waiting';     /* answered, and nothing else here is the player's */
+      return 'next';
+    };
+    const projects = all.map(p => ({ ...p, state: stateOf(p), stay: !!asks.get(p.id)?.stay, answer: answerOf(p.id), tasks: byPr[p.id] || [], open: openTasks(p.id).length }));
+    const cards = [...asks.values()].filter(a => known.has(a.pr) && waiting(a.pr)).map(a => ({ ...a, project: projects.find(p => p.id === a.pr) }));
+
+    const mainRow = doc && doc.deal.find(x => x.cat);
+    const main = mainRow ? { id: mainRow.id, ...deal.why({ D, date: today, id: mainRow.id, isDone: i => i !== mainRow.id && isDone(i), recent, pick }) } : null;
+    const stuck = preMarket || rest ? null : deal.stuck({ D, isDone, recent, pick: { ...pick, off: [...pick.off, ...Object.keys(sub(S, 'small'))] } });
+
     const price = state.P + state.M;
     /* planned rest days: two a week, Monday to Sunday */
     const restLeftFor = date => {
@@ -110,7 +151,7 @@
         lastEmpty = lastEmpty || d;
         if (!repair && k <= 3 && restLeftFor(d) > 0) repair = d;
       }
-      back = { days: state.zero, lastEmpty, repair, frozen: state.halted, pays: engine.BACK, fix: deal.smallestFix({ D, isDone, doc: doc || normDoc({}) }) || null };
+      back = { days: state.zero, lastEmpty, repair, frozen: state.halted, pays: engine.BACK, fix: deal.smallestFix({ D, isDone, doc: doc || normDoc({}), pick }) || null };
     }
 
     /* skills, levels, streak, badges: worked out from real ticks, nothing stored */
@@ -167,7 +208,7 @@
       return { n, target: a.goal?.n || 0, unit: a.goal?.unit || '' };
     };
     const areaBars = () => {
-      const all = D.fams.flatMap(f => f.ps), near = all.filter(p => p.pc >= 80).length;
+      const near = all.filter(p => p.pc >= 80).length;
       return [
         { id: 'projects', label: 'Projects', note: `${near} of ${all.length} near done`, pct: all.length ? Math.round(near / all.length * 100) : 0 },
         ...areas.map(a => { const c = meCount(a.id); return { id: a.id, label: a.t, note: `${c.n} of ${c.target}`, pct: c.target ? Math.min(100, Math.round(c.n / c.target * 100)) : 0 }; }),
@@ -178,6 +219,7 @@
       today, open, preMarket, now, cat, move, kindOf, isDone, when,
       goals: GO, goal: i => GO().find(g => g.id === i && !g.gone),
       doc, dealt, run, live, candles: run.candles, back, status: preMarket ? 'premarket' : rest ? 'rest' : state.halted && !didToday ? 'halted' : 'open',
+      projects, cards, active, slots: SLOTS, pick, answerOf, main, stuck,
       stat, meCount, restLeft: restLeftFor(today), restLeftFor, areaBars,
       /* extras the screens find handy */
       SK, item: i => ITEM[i] || null, price: live ? live.price : price, settings: S, tomorrow: util.shift(today, 1),
@@ -190,7 +232,7 @@
   /* ---- actions: each returns the writes [{col,id,doc}], every doc whole. Nothing is saved here. ---- */
   const changed = (M, writes) => writes.filter(w => !same(w.doc, w.col === 'settings' ? M.src.settings : M.src[w.col][w.id]));
   const dealFor = (M, size) => {
-    const r = dep('deal').forDay({ D: M.src.D, date: M.today, size, isDone: M.isDone, state: M.run.state, recent: M.recent });
+    const r = dep('deal').forDay({ D: M.src.D, date: M.today, size, isDone: M.isDone, state: M.run.state, recent: M.recent, pick: M.pick });
     return normDoc({ deal: r.deal, quota: r.quota });
   };
   /* today's doc as it is first made. `rest` given overrides the plan. */
@@ -200,6 +242,17 @@
     rest = rest || (plan.rest === 'planned' ? 'planned' : false);
     const d = rest ? { deal: [], quota: { P: 0, M: 0 } } : dealFor(M, size);
     return { size, rest, deal: d.deal, quota: d.quota, done: {}, extra: {}, swaps: 0 };
+  };
+  /* today's doc once some moves are put aside or their project is let go: another move takes each open one's place, outside the one swap a day */
+  const redeal = (M, pick, isOut) => {
+    if (M.preMarket || !M.doc || M.doc.rest) return [];
+    const doc = normDoc(M.doc); let moved = false;
+    doc.deal.forEach((x, i) => {
+      if (doc.done[x.id] || M.isDone(x.id) || !isOut(x.id)) return;
+      const r = dep('deal').swap({ D: M.src.D, date: M.today, doc: { ...doc, swaps: 0 }, id: x.id, isDone: M.isDone, pick, recent: M.recent });
+      if (r) { doc.deal[i] = r; moved = true; }
+    });
+    return moved ? [{ col: 'days', id: M.today, doc }] : [];
   };
   const ticked = d => count(d.done) + count(d.extra) > 0;
   const setDoc = (M, patch) => ({ ...normSet(M.src.settings), ...patch });
@@ -248,7 +301,7 @@
       if (M.preMarket || !M.doc || M.doc.rest) return [];
       const doc = normDoc(M.doc), i = doc.deal.findIndex(x => x.id === id);
       if (i < 0 || doc.done[id] || doc.swaps >= 1) return [];
-      const r = dep('deal').swap({ D: M.src.D, date: M.today, doc: normDoc(M.doc), id, isDone: M.isDone });
+      const r = dep('deal').swap({ D: M.src.D, date: M.today, doc: normDoc(M.doc), id, isDone: M.isDone, pick: M.pick, recent: M.recent });
       if (!r || !r.id || doc.deal.some(x => x.id === r.id)) return [];
       doc.deal[i] = { id: r.id, side: r.side === 'M' ? 'M' : 'P', v: +r.v || 0, cat: !!r.cat };
       doc.swaps += 1;
@@ -293,6 +346,48 @@
       return [{ col: 'settings', id: 'game', doc: setDoc(M, { [key]: v }) }];
     },
 
+    /* an answer to a "Needs your yes" card, or letting any project go. A yes also ticks the task it finishes, so it pays. */
+    answer(M, id, a, note) {
+      const p = M.projects.find(x => x.id === id), ask = (M.src.D.game?.asks || []).find(x => x.pr === id), text = String(note ?? '').trim().slice(0, 600);
+      if (!p || !['yes', 'change', 'letgo'].includes(a) || (a !== 'letgo' && !ask) || (a === 'change' && !text)) return [];
+      const at = M.now.toISOString(), t = ask && ask.task, tick = !!t && !M.isDone(t) && (a === 'yes' || (a === 'change' && !!ask.any));
+      const w = tick ? actions.tick(M, t) : [];
+      const answers = { ...sub(M.settings, 'answers'), [id]: { a, ...(text ? { note: text } : {}), at, ...(ask ? { q: ask.q } : {}), ...(tick ? { tick: t } : {}) } };
+      const out = [{ col: 'settings', id: 'game', doc: setDoc(M, { answers }) }, ...w];
+      if (a === 'letgo') {
+        const own = new Set(p.tasks.map(x => x.id));
+        out.push(...redeal(M, { ...M.pick, active: M.pick.active.filter(x => x !== id), gone: [...M.pick.gone, id] }, x => own.has(x)));
+      }
+      return out;
+    },
+    /* take an answer back, with the tick it made if that is still the same tick */
+    unanswer(M, id) {
+      const answers = { ...sub(M.settings, 'answers') }, x = answers[id]; if (!isObj(x)) return [];
+      delete answers[id];
+      const was = x.tick && M.src.ticks[x.tick], undo = was && was.done && was.at === x.at && was.day === M.today ? actions.tick(M, x.tick) : [];
+      return [{ col: 'settings', id: 'game', doc: setDoc(M, { answers }) }, ...undo];
+    },
+    /* active projects, three at most */
+    setActive(M, id, on) {
+      if (!M.projects.some(p => p.id === id)) return [];
+      const cur = M.active, has = cur.includes(id);
+      if (on ? has || cur.length >= SLOTS : !has) return [];
+      return [{ col: 'settings', id: 'game', doc: setDoc(M, { active: on ? [...cur, id] : cur.filter(x => x !== id) }) }];
+    },
+    /* a move that will not get done: put it aside ('park' or 'drop'), or bring it back */
+    putAside(M, id, a) {
+      const off = { ...sub(M.settings, 'off') };
+      if (M.kindOf(id) !== 'task') return [];
+      if (a) off[id] = { a: a === 'drop' ? 'drop' : 'park', at: M.now.toISOString() }; else if (off[id]) delete off[id]; else return [];
+      return [{ col: 'settings', id: 'game', doc: setDoc(M, { off }) }, ...(a ? redeal(M, { ...M.pick, off: [...M.pick.off, id] }, x => x === id) : [])];
+    },
+    /* the first five minutes of a move, in the player's own words. dataFor (app.js) turns it into a task of its own. */
+    shrink(M, id, words) {
+      const t = String(words ?? '').trim().slice(0, 120), small = sub(M.settings, 'small');
+      if (!t || M.kindOf(id) !== 'task' || isObj(small[id]) || M.src.D.tasks.find(x => x.id === id).small) return [];
+      return [{ col: 'settings', id: 'game', doc: setDoc(M, { small: { ...small, [id]: { t, at: M.now.toISOString() } } }) }];
+    },
+
     setGoal(M, id, v) {
       const g = M.goals().find(x => x.id === id); if (!g) return [];
       v = v || {};
@@ -303,7 +398,18 @@
     },
   };
 
-  const model = { build, actions, SK, pts, need, lvl };
+  /* the data block with the player's own first steps added: each is a five-minute part of the move it opens */
+  const withSmall = (D, small) => {
+    const T = D.tasks || [], add = Object.entries(isObj(small) ? small : {}).filter(([id, x]) => isObj(x) && typeof x.t === 'string' && x.t.trim() && T.some(t => t.id === id));
+    if (!add.length) return D;
+    return { ...D, tasks: T.flatMap(t => {
+      const x = add.find(e => e[0] === t.id); if (!x) return [t];
+      const id = 's-' + t.id;
+      return [{ id, t: x[1].t.trim(), min: 5, p: t.p, ...(t.pr ? { pr: t.pr } : {}), ...(t.g ? { g: t.g } : {}), s: t.s, in: t.id, small: true, w: `Your own first step on \u201c${t.t}\u201d.` }, { ...t, after: id }];
+    }) };
+  };
+
+  const model = { build, actions, SK, pts, need, lvl, withSmall };
   root.LOM = root.LOM || {}; root.LOM.model = model;
   if (typeof module !== 'undefined') module.exports = model;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

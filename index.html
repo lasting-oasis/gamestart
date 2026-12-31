@@ -53,7 +53,7 @@
 <dialog id="more" class="sheet" aria-labelledby="oh"><div class="b" id="ob"></div></dialog>
 <div id="msg" role="status" aria-live="polite"></div>
 
-<!-- UPDATE HERE. updated: date and time. goals: suggestions, ms = [id, words]; an id that is also a task fills when that task is ticked, "m-" ids are ticked by hand and carry their own skill and points; y = the line for the whole year. fams: groups, most advanced first. ps: name, pc (0-100), est (true if estimated), c (what the bar counts), who (you | marcia | claude | off), n (next step), l (what is left), m (last moved), u (link). tasks: g = goal id, s = skill (people, decide, eye, launch, sell), min = minutes, which sets the price (25 cents up to 5 minutes, 50 up to 15, 100 up to 45, 150 longer); in order, dealt from start, due dates first; in = a bigger task that covers it; lv "hard" is only dealt on a free day; done = date Claude saw it done elsewhere. game: name and ticker; open = the first trading day; closeHour = the hour the game day ends (3 is 3 AM, so a late night still counts); alertHour = the hour the morning alert is meant for; paused and parked = project groups (a task's p) whose tasks are never dealt, their bars stay on the map; moved = task id: Me move id, for a task that now lives on the Me side and is ticked from there. me: keystone = the Me move dealt every day; rotation = weekday (0 Sunday to 6 Saturday): the second Me move that day; areas: id, t, goal (t = this month's goal in words, n = its number, unit, y = the line for the whole year), moves (id, t, v = price in cents, min, n = how many of the goal's units one tick adds, ask "morning" = answered the next morning, w = why, u and ul = link and its label). All money is whole cents. The player can reword Me goals and Me moves on the page; those words are saved apart from this block and win over it. Never change an id: saved ticks and saved days use them. -->
+<!-- UPDATE HERE. updated: date and time. goals: suggestions, ms = [id, words]; an id that is also a task fills when that task is ticked, "m-" ids are ticked by hand and carry their own skill and points; y = the line for the whole year. fams: groups, most advanced first. ps: id (never change or reuse one), name, pc (0-100), est (true if estimated), c (what the bar counts), who (you | marcia | claude | off), n (next step), l (what is left), m (last moved), u (link). tasks: g = goal id, s = skill (people, decide, eye, launch, sell), min = minutes, which sets the price (25 cents up to 5 minutes, 50 up to 15, 100 up to 45, 150 longer); in order, dealt from start, due dates first; in = a bigger task that covers it; lv "hard" is only dealt on a free day; done = date Claude saw it done elsewhere. game: name and ticker; open = the first trading day; closeHour = the hour the game day ends (3 is 3 AM, so a late night still counts); alertHour = the hour the morning alert is meant for; paused and parked = project groups (a task's p) whose tasks are never dealt, their bars stay on the map; moved = task id: Me move id, for a task that now lives on the Me side and is ticked from there. me: keystone = the Me move dealt every day; rotation = weekday (0 Sunday to 6 Saturday): the second Me move that day; areas: id, t, goal (t = this month's goal in words, n = its number, unit, y = the line for the whole year), moves (id, t, v = price in cents, min, n = how many of the goal's units one tick adds, ask "morning" = answered the next morning, w = why, u and ul = link and its label). All money is whole cents. The player can reword Me goals and Me moves on the page; those words are saved apart from this block and win over it. Never change an id: saved ticks and saved days use them. Also on tasks: pr = the project it belongs to, after = the task that has to be done first, parts = the tasks that together finish this one. game.active: the three projects suggested as active. game.asks: the "Needs your yes" cards in order, pr = project, q = the question, w = why, yes and change = button words, task = the task a yes ticks, any = any answer ticks it, keep = still ask after the task is ticked, ends = a yes closes the project, stay = no "Let it go" button. An answer counts only for the exact question it was given to, so a new question asks again. -->
 <script type="application/json" id="map">
 {
  "updated": "December 29, 2026, 12:15 PM",
@@ -205,6 +205,7 @@
    "s": "MKG",
    "ps": [
     {
+     "id": "mkg-pages",
      "name": "Pages sent to Google and Bing",
      "pc": 100,
      "c": "38 of 38 new pages sent",
@@ -215,6 +216,7 @@
      "u": "https://claude.ai/code/project/chan_01HBrCMfX67qVzJpXVqTouXT"
     },
     {
+     "id": "mkg-site",
      "name": "Website and staff app",
      "pc": 95,
      "c": "89 of 94 review fixes made, and it’s live",
@@ -225,6 +227,7 @@
      "u": "https://mkgservices.com"
     },
     {
+     "id": "mkg-feb",
      "name": "February video campaign",
      "pc": 70,
      "c": "7 of 10 stages drafted",
@@ -234,6 +237,7 @@
      "m": "December 24"
     },
     {
+     "id": "mkg-setup",
      "name": "Business setup list",
      "pc": 68,
      "c": "46 of 68 services finished, counted December 25",
@@ -244,6 +248,7 @@
      "u": "https://claude.ai/artifact/Ntx2XQaiXZM6j9d7vy3977"
     },
     {
+     "id": "mkg-videos",
      "name": "Video library",
      "pc": 49,
      "c": "20 of 41 videos ready to judge",
@@ -253,6 +258,7 @@
      "m": "December 29"
     },
     {
+     "id": "mkg-social",
      "name": "Social posts",
      "pc": 44,
      "c": "4 of 9 posts are up. The rest go up by themselves",
@@ -263,6 +269,7 @@
      "u": "https://claude.ai/artifact/Jw961E5U27f4J4emkQEEpC"
     },
     {
+     "id": "mkg-books",
      "name": "Monthly books",
      "pc": 25,
      "est": true,
@@ -274,6 +281,7 @@
      "u": "https://claude.ai/artifact/4FLWbazeR9JAydB9awNQHL"
     },
     {
+     "id": "mkg-january",
      "name": "Content for January 10 to February 9",
      "pc": 5,
      "est": true,
@@ -285,6 +293,7 @@
      "u": "https://claude.ai/code/project/chan_01HBrCMfX67qVzJpXVqTouXT"
     },
     {
+     "id": "mkg-groups",
      "name": "Neighborhood groups",
      "pc": 0,
      "c": "0 of 28 posts ticked on the plan",
@@ -295,6 +304,7 @@
      "u": "https://claude.ai/artifact/1ftXut9bZuyapKEXNRW4Jz"
     },
     {
+     "id": "mkg-reviews",
      "name": "Google reviews",
      "pc": 0,
      "c": "0 of 10 reviews when last checked, December 26",
@@ -304,6 +314,7 @@
      "m": "December 26"
     },
     {
+     "id": "mkg-pilot",
      "name": "Timed-visit pilot",
      "pc": 0,
      "c": "0 of 1 visit timed, from my notes",
@@ -320,6 +331,7 @@
    "s": "Films",
    "ps": [
     {
+     "id": "jung-film",
      "name": "Jung film: The Rest of the House",
      "pc": 100,
      "c": "13 of 13 chapters built, 96 minutes, private",
@@ -330,6 +342,7 @@
      "u": "https://claude.ai/artifact/BEtS9WxjXhhZbWz7Y3f2A9"
     },
     {
+     "id": "long-film",
      "name": "The Long Argument film",
      "pc": 100,
      "c": "16 of 16 chapters built, 94 minutes, private",
@@ -340,6 +353,7 @@
      "u": "https://claude.ai/artifact/Ef2ifz72XbQKxwocTdQ9en"
     },
     {
+     "id": "jung-book",
      "name": "Jung book, online reader",
      "pc": 100,
      "c": "43 of 43 chapters live, in English and Spanish",
@@ -350,6 +364,7 @@
      "u": "https://lasting-oasis.github.io/Jung/"
     },
     {
+     "id": "stylus",
      "name": "The Stylus, epic poem",
      "pc": 50,
      "est": true,
@@ -361,6 +376,7 @@
      "u": "https://claude.ai/artifact/EkjVM2ivtv2zLMzaTrKWbS"
     },
     {
+     "id": "promos",
      "name": "January promos for both films",
      "pc": 11,
      "c": "About 7 of 62 pieces made by noon",
@@ -371,6 +387,7 @@
      "u": "https://claude.ai/code/project/chan_01PNbiyDXM1rVXQggwUcT4i1"
     },
     {
+     "id": "long-series",
      "name": "The Long Argument, animated series",
      "pc": 8,
      "c": "2 of 24 episodes made",
@@ -388,6 +405,7 @@
    "s": "MiCar",
    "ps": [
     {
+     "id": "micar-game",
      "name": "MiCar World, the driving game",
      "pc": 85,
      "c": "23 of 27 improvements pass their check, and it’s live",
@@ -398,6 +416,7 @@
      "u": "https://claude.ai/artifact/UmYmb4mK2i8jceQ81ipLWu"
     },
     {
+     "id": "micar-value",
      "name": "Car value site and shop tool",
      "pc": 50,
      "est": true,
@@ -415,6 +434,7 @@
    "s": "Clients",
    "ps": [
     {
+     "id": "queen-city",
      "name": "Queen City Auto Deals",
      "pc": 90,
      "est": true,
@@ -426,6 +446,7 @@
      "u": "https://claude.ai/artifact/5SFS1bfnhTtXd2UXR9k4F9"
     },
     {
+     "id": "jd-air",
      "name": "J&D heating and air",
      "pc": 80,
      "est": true,
@@ -436,6 +457,7 @@
      "m": "November 30"
     },
     {
+     "id": "cw-masonry",
      "name": "C&W Masonry",
      "pc": 70,
      "est": true,
@@ -454,6 +476,7 @@
    "s": "Impact",
    "ps": [
     {
+     "id": "studio-template",
      "name": "Content Studio Template",
      "pc": 100,
      "c": "18 of 18 documents finished",
@@ -463,6 +486,7 @@
      "m": "December 23"
     },
     {
+     "id": "business-school",
      "name": "Business School (the Research site)",
      "pc": 85,
      "est": true,
@@ -474,6 +498,7 @@
      "u": "https://lasting-oasis.github.io/Impact-Business-School/"
     },
     {
+     "id": "business-solutions",
      "name": "Business Solutions",
      "pc": 65,
      "est": true,
@@ -485,6 +510,7 @@
      "u": "https://lasting-oasis.github.io/New-IBS/"
     },
     {
+     "id": "business-network",
      "name": "Business Network",
      "pc": 60,
      "est": true,
@@ -496,6 +522,7 @@
      "u": "https://lasting-oasis.github.io/New-IBN/"
     },
     {
+     "id": "brown-sugar",
      "name": "Brown sugar ad",
      "pc": 50,
      "c": "2 of 4 stages done: storyboard and rough cut",
@@ -505,6 +532,7 @@
      "m": "December 29"
     },
     {
+     "id": "business-map",
      "name": "Business 100/100 Map",
      "pc": 40,
      "est": true,
@@ -516,6 +544,7 @@
      "u": "https://claude.ai/artifact/GTx5G8QPqd8MVvtrZyCNtV"
     },
     {
+     "id": "systems",
      "name": "Ready-made systems to sell",
      "pc": 33,
      "c": "1 of 3 systems can be copied for a new business today",
@@ -533,6 +562,7 @@
    "s": "Yours",
    "ps": [
     {
+     "id": "meals",
      "name": "Year of Meals",
      "pc": 100,
      "c": "365 of 365 days planned and public",
@@ -543,6 +573,7 @@
      "u": "https://lasting-oasis.github.io/meals/"
     },
     {
+     "id": "templates",
      "name": "Website template showcase",
      "pc": 100,
      "c": "16 of 16 templates built, 0 of 2 launch steps",
@@ -553,6 +584,7 @@
      "u": "https://claude.ai/artifact/GQTBgvspGdj7M3vS9SPkeV"
     },
     {
+     "id": "resume",
      "name": "Resume and portfolio site",
      "pc": 90,
      "est": true,
@@ -564,6 +596,7 @@
      "u": "https://lasting-oasis.github.io/Ivan-Resume/"
     },
     {
+     "id": "pi-server",
      "name": "Raspberry Pi and phone server",
      "pc": 80,
      "est": true,
@@ -574,6 +607,7 @@
      "m": "December 4"
     },
     {
+     "id": "blender-house",
      "name": "Your house in Blender",
      "pc": 33,
      "c": "5 of 15 areas rebuilt",
@@ -591,6 +625,7 @@
    "s": "Ideas",
    "ps": [
     {
+     "id": "service-types",
      "name": "Service Types, a site for every trade",
      "pc": 10,
      "est": true,
@@ -602,6 +637,7 @@
      "u": "https://claude.ai/artifact/PzQDGmqziX5jhjAVaT63jV"
     },
     {
+     "id": "religion-books",
      "name": "Religion book series",
      "pc": 8,
      "est": true,
@@ -612,6 +648,7 @@
      "m": "October 19"
     },
     {
+     "id": "electronics",
      "name": "Electronics kit",
      "pc": 5,
      "est": true,
@@ -622,6 +659,7 @@
      "m": "December 5"
     },
     {
+     "id": "chess-coach",
      "name": "Chess coach",
      "pc": 5,
      "est": true,
@@ -633,6 +671,7 @@
      "u": "https://claude.ai/artifact/NugMy1XRnWhhvmfMwkN12h"
     },
     {
+     "id": "wrap-visualizer",
      "name": "Car wrap visualizer",
      "pc": 5,
      "est": true,
@@ -643,6 +682,7 @@
      "m": "December 23"
     },
     {
+     "id": "clipping",
      "name": "Streamer clipping",
      "pc": 2,
      "est": true,
@@ -653,6 +693,7 @@
      "m": "December 11"
     },
     {
+     "id": "matrix-video",
      "name": "Matrix white-room video",
      "pc": 0,
      "c": "Not started",
@@ -662,6 +703,7 @@
      "m": "December 23"
     },
     {
+     "id": "spare-videos",
      "name": "Spare MKG video ideas",
      "pc": 0,
      "c": "0 of 4 made: Every Room, Later, Player 2, Lights Out",
@@ -710,7 +752,8 @@
    "to": "Text to Marcia. It asks for 30 minutes this week, and if you two can post in the neighbor groups from her Facebook",
    "say": "Hola Marcia, ¿tiene 30 minutos esta semana? Quiero mostrarle los videos y los documentos de MKG para que me diga sí o no. Y una pregunta: ¿podemos publicar en los grupos de vecinos desde su Facebook?",
    "g": "mkg",
-   "s": "people"
+   "s": "people",
+   "pr": "mkg-setup"
   },
   {
    "id": "insta-link",
@@ -721,7 +764,8 @@
    "to": "Link to paste",
    "say": "https://mkgservices.com/quote.html?utm_source=instagram&utm_medium=social&utm_campaign=bio",
    "g": "mkg",
-   "s": "launch"
+   "s": "launch",
+   "pr": "mkg-social"
   },
   {
    "id": "jung-10",
@@ -733,7 +777,64 @@
    "ul": "Open the film",
    "g": "films",
    "in": "h-jung-full",
-   "s": "eye"
+   "s": "eye",
+   "pr": "jung-film"
+  },
+  {
+   "id": "jung-30",
+   "t": "Watch your Jung film, minutes 10 to 30",
+   "min": 20,
+   "p": "Films and writing",
+   "g": "films",
+   "in": "h-jung-full",
+   "after": "jung-10",
+   "s": "eye",
+   "pr": "jung-film",
+   "w": "Write down the time of anything that feels off.",
+   "u": "https://claude.ai/artifact/BEtS9WxjXhhZbWz7Y3f2A9",
+   "ul": "Open the film"
+  },
+  {
+   "id": "jung-50",
+   "t": "Watch your Jung film, minutes 30 to 50",
+   "min": 20,
+   "p": "Films and writing",
+   "g": "films",
+   "in": "h-jung-full",
+   "after": "jung-30",
+   "s": "eye",
+   "pr": "jung-film",
+   "w": "Write down the time of anything that feels off.",
+   "u": "https://claude.ai/artifact/BEtS9WxjXhhZbWz7Y3f2A9",
+   "ul": "Open the film"
+  },
+  {
+   "id": "jung-70",
+   "t": "Watch your Jung film, minutes 50 to 70",
+   "min": 20,
+   "p": "Films and writing",
+   "g": "films",
+   "in": "h-jung-full",
+   "after": "jung-50",
+   "s": "eye",
+   "pr": "jung-film",
+   "w": "Write down the time of anything that feels off.",
+   "u": "https://claude.ai/artifact/BEtS9WxjXhhZbWz7Y3f2A9",
+   "ul": "Open the film"
+  },
+  {
+   "id": "jung-end",
+   "t": "Watch your Jung film, minutes 70 to 96",
+   "min": 26,
+   "p": "Films and writing",
+   "g": "films",
+   "in": "h-jung-full",
+   "after": "jung-70",
+   "s": "eye",
+   "pr": "jung-film",
+   "w": "Write down the time of anything that feels off. This is the last stretch.",
+   "u": "https://claude.ai/artifact/BEtS9WxjXhhZbWz7Y3f2A9",
+   "ul": "Open the film"
   },
   {
    "id": "qc-form",
@@ -745,7 +846,8 @@
    "ul": "Open the form",
    "g": "client",
    "due": "2027-01-01",
-   "s": "launch"
+   "s": "launch",
+   "pr": "queen-city"
   },
   {
    "id": "nitrous",
@@ -757,7 +859,8 @@
    "say": "Put the MiCar nitrous fix live.",
    "g": "finish",
    "done": "2026-12-29",
-   "s": "decide"
+   "s": "decide",
+   "pr": "micar-game"
   },
   {
    "id": "dollhouse",
@@ -766,7 +869,8 @@
    "p": "MKG Services",
    "w": "They run about 3 minutes in total. Give each one a yes or a no, with the sound on.",
    "g": "mkg",
-   "s": "eye"
+   "s": "eye",
+   "pr": "mkg-videos"
   },
   {
    "id": "qc-cancel",
@@ -776,7 +880,8 @@
    "due": "2027-01-02",
    "w": "It renews January 3. Check with the owner, do it only after the form test works, and cancel just the website plan. Keep the domain.",
    "g": "client",
-   "s": "launch"
+   "s": "launch",
+   "pr": "queen-city"
   },
   {
    "id": "nextdoor",
@@ -798,7 +903,8 @@
    "to": "Tell Claude",
    "say": "On the Jung book’s title page, put my name, and say it’s based on the ideas of C. G. Jung.",
    "g": "films",
-   "s": "decide"
+   "s": "decide",
+   "pr": "jung-book"
   },
   {
    "id": "cook-one",
@@ -809,7 +915,8 @@
    "u": "https://lasting-oasis.github.io/meals/",
    "ul": "Open the meals",
    "g": "finish",
-   "s": "eye"
+   "s": "eye",
+   "pr": "meals"
   },
   {
    "id": "long-10",
@@ -821,7 +928,64 @@
    "ul": "Open the film",
    "g": "films",
    "in": "h-long-full",
-   "s": "eye"
+   "s": "eye",
+   "pr": "long-film"
+  },
+  {
+   "id": "long-30",
+   "t": "Watch The Long Argument, minutes 10 to 30",
+   "min": 20,
+   "p": "Films and writing",
+   "g": "films",
+   "in": "h-long-full",
+   "after": "long-10",
+   "s": "eye",
+   "pr": "long-film",
+   "w": "Write down the time of anything that feels off.",
+   "u": "https://claude.ai/artifact/Ef2ifz72XbQKxwocTdQ9en",
+   "ul": "Open the film"
+  },
+  {
+   "id": "long-50",
+   "t": "Watch The Long Argument, minutes 30 to 50",
+   "min": 20,
+   "p": "Films and writing",
+   "g": "films",
+   "in": "h-long-full",
+   "after": "long-30",
+   "s": "eye",
+   "pr": "long-film",
+   "w": "Write down the time of anything that feels off.",
+   "u": "https://claude.ai/artifact/Ef2ifz72XbQKxwocTdQ9en",
+   "ul": "Open the film"
+  },
+  {
+   "id": "long-70",
+   "t": "Watch The Long Argument, minutes 50 to 70",
+   "min": 20,
+   "p": "Films and writing",
+   "g": "films",
+   "in": "h-long-full",
+   "after": "long-50",
+   "s": "eye",
+   "pr": "long-film",
+   "w": "Write down the time of anything that feels off.",
+   "u": "https://claude.ai/artifact/Ef2ifz72XbQKxwocTdQ9en",
+   "ul": "Open the film"
+  },
+  {
+   "id": "long-end",
+   "t": "Watch The Long Argument, minutes 70 to 94",
+   "min": 24,
+   "p": "Films and writing",
+   "g": "films",
+   "in": "h-long-full",
+   "after": "long-70",
+   "s": "eye",
+   "pr": "long-film",
+   "w": "Write down the time of anything that feels off. This is the last stretch.",
+   "u": "https://claude.ai/artifact/Ef2ifz72XbQKxwocTdQ9en",
+   "ul": "Open the film"
   },
   {
    "id": "storage",
@@ -842,7 +1006,8 @@
    "due": "2027-01-03",
    "w": "The plan is ten customers asked by January 3. The words are in the plan, and the asks are best coming from Marcia.",
    "g": "mkg",
-   "s": "people"
+   "s": "people",
+   "pr": "mkg-reviews"
   },
   {
    "id": "micar-drive",
@@ -853,7 +1018,8 @@
    "u": "https://micar-sim.onrender.com/",
    "ul": "Open the game",
    "g": "finish",
-   "s": "eye"
+   "s": "eye",
+   "pr": "micar-game"
   },
   {
    "id": "resume-line",
@@ -864,7 +1030,20 @@
    "to": "Tell Claude",
    "say": "Correct the painted-the-car line in the auto-body video and on my resume site.",
    "g": "finish",
-   "s": "decide"
+   "s": "decide",
+   "pr": "resume"
+  },
+  {
+   "id": "show-check",
+   "t": "Check if your template showcase is online",
+   "min": 5,
+   "p": "Your own things",
+   "g": "finish",
+   "s": "launch",
+   "pr": "templates",
+   "w": "Two steps were left in November: putting it online and setting up its Google sign-in. I couldn’t confirm if you did them.",
+   "u": "https://claude.ai/artifact/GQTBgvspGdj7M3vS9SPkeV",
+   "ul": "Open it"
   },
   {
    "id": "approvals",
@@ -874,7 +1053,8 @@
    "due": "2027-01-04",
    "w": "With her yes by January 4, the February 15 campaign stays on schedule.",
    "g": "mkg",
-   "s": "people"
+   "s": "people",
+   "pr": "mkg-feb"
   },
   {
    "id": "buffer-key",
@@ -883,7 +1063,8 @@
    "p": "MKG Services",
    "w": "Then the results screen can show how many people saw each post. It’s under Settings, Views of each post. Paste it only there, never in a chat.",
    "g": "mkg",
-   "s": "launch"
+   "s": "launch",
+   "pr": "mkg-site"
   },
   {
    "id": "sugar",
@@ -892,7 +1073,8 @@
    "p": "Impact Business",
    "w": "It’s on your PC in the Brown Sugar V5 folder, under Plan. A yes starts a 3-second sample, which takes your PC 2 to 3 hours.",
    "g": "finish",
-   "s": "eye"
+   "s": "eye",
+   "pr": "brown-sugar"
   },
   {
    "id": "jd-call",
@@ -902,7 +1084,8 @@
    "w": "The site is built and waits on facts only they have. Bring the checklist and go down it together.",
    "g": "client",
    "in": "h-jd",
-   "s": "people"
+   "s": "people",
+   "pr": "jd-air"
   },
   {
    "id": "price-one",
@@ -914,7 +1097,8 @@
    "ul": "Open the sales page",
    "g": "client",
    "in": "h-prices",
-   "s": "sell"
+   "s": "sell",
+   "pr": "systems"
   },
   {
    "id": "series",
@@ -925,7 +1109,8 @@
    "to": "Tell Claude",
    "say": "Mark the Long Argument animated series as finished. The film replaced it.",
    "g": "finish",
-   "s": "decide"
+   "s": "decide",
+   "pr": "long-series"
   },
   {
    "id": "iphone-page",
@@ -936,7 +1121,8 @@
    "u": "https://claude.ai/artifact/CJ5gDZNhUcBw1W6isx7s6W",
    "ul": "Open the page",
    "g": "client",
-   "s": "eye"
+   "s": "eye",
+   "pr": "systems"
   },
   {
    "id": "cw",
@@ -947,7 +1133,8 @@
    "to": "Text to C&W",
    "say": "Hi! Your website is built. To finish it I need your hours, the services you want listed, the towns you work in, and five photos of real jobs. Can you send those this week?",
    "g": "client",
-   "s": "people"
+   "s": "people",
+   "pr": "cw-masonry"
   },
   {
    "id": "bedroom",
@@ -958,7 +1145,8 @@
    "to": "Tell Claude",
    "say": "Go ahead with bedroom one in the Blender house.",
    "g": "finish",
-   "s": "decide"
+   "s": "decide",
+   "pr": "blender-house"
   },
   {
    "id": "school",
@@ -969,7 +1157,8 @@
    "to": "Tell Claude, if it’s a yes",
    "say": "Resume the Business School: finish the checks, then show me the final version before it goes public.",
    "g": "finish",
-   "s": "decide"
+   "s": "decide",
+   "pr": "business-school"
   },
   {
    "id": "micar-name",
@@ -980,7 +1169,8 @@
    "to": "Tell Claude",
    "say": "Check if these three names are free for MiCar: ",
    "g": "finish",
-   "s": "decide"
+   "s": "decide",
+   "pr": "micar-value"
   },
   {
    "id": "first-service",
@@ -991,7 +1181,8 @@
    "to": "Tell Claude",
    "say": "The first Business Solutions service I want to sell is ",
    "g": "client",
-   "s": "sell"
+   "s": "sell",
+   "pr": "business-solutions"
   },
   {
    "id": "qc-repairs",
@@ -1002,7 +1193,8 @@
    "w": "The site says current customers only. Your answer decides which features get built there first.",
    "to": "Tell Claude, if it’s a yes",
    "say": "Queen City’s repairs are open to new customers and fleets.",
-   "s": "decide"
+   "s": "decide",
+   "pr": "queen-city"
   },
   {
    "id": "door-call",
@@ -1025,7 +1217,8 @@
    "u": "https://claude.ai/artifact/Ntx2XQaiXZM6j9d7vy3977",
    "ul": "Open the agenda page",
    "lv": "hard",
-   "s": "people"
+   "s": "people",
+   "pr": "mkg-setup"
   },
   {
    "id": "h-jung-full",
@@ -1037,7 +1230,15 @@
    "u": "https://claude.ai/artifact/BEtS9WxjXhhZbWz7Y3f2A9",
    "ul": "Open the film",
    "lv": "hard",
-   "s": "eye"
+   "s": "eye",
+   "pr": "jung-film",
+   "parts": [
+    "jung-10",
+    "jung-30",
+    "jung-50",
+    "jung-70",
+    "jung-end"
+   ]
   },
   {
    "id": "h-five",
@@ -1049,7 +1250,8 @@
    "u": "https://claude.ai/artifact/CJ5gDZNhUcBw1W6isx7s6W",
    "ul": "Open the sales page",
    "lv": "hard",
-   "s": "sell"
+   "s": "sell",
+   "pr": "systems"
   },
   {
    "id": "h-groups",
@@ -1061,7 +1263,8 @@
    "u": "https://claude.ai/artifact/1ftXut9bZuyapKEXNRW4Jz#start",
    "ul": "Open the plan",
    "lv": "hard",
-   "s": "people"
+   "s": "people",
+   "pr": "mkg-groups"
   },
   {
    "id": "h-clear",
@@ -1083,7 +1286,8 @@
    "p": "Sites for other businesses",
    "w": "It has 73 lines and none are ticked. Fill in what they know on the call and mark who owns the rest.",
    "lv": "hard",
-   "s": "people"
+   "s": "people",
+   "pr": "jd-air"
   },
   {
    "id": "h-long-full",
@@ -1095,7 +1299,15 @@
    "u": "https://claude.ai/artifact/Ef2ifz72XbQKxwocTdQ9en",
    "ul": "Open the film",
    "lv": "hard",
-   "s": "eye"
+   "s": "eye",
+   "pr": "long-film",
+   "parts": [
+    "long-10",
+    "long-30",
+    "long-50",
+    "long-70",
+    "long-end"
+   ]
   },
   {
    "id": "h-micar",
@@ -1107,7 +1319,8 @@
    "u": "https://micar-sim.onrender.com/",
    "ul": "Open the game",
    "lv": "hard",
-   "s": "eye"
+   "s": "eye",
+   "pr": "micar-game"
   },
   {
    "id": "h-prices",
@@ -1119,7 +1332,8 @@
    "u": "https://claude.ai/artifact/CJ5gDZNhUcBw1W6isx7s6W",
    "ul": "Open the sales page",
    "lv": "hard",
-   "s": "sell"
+   "s": "sell",
+   "pr": "systems"
   },
   {
    "id": "h-school",
@@ -1131,7 +1345,8 @@
    "u": "https://lasting-oasis.github.io/Impact-Business-School/",
    "ul": "Open the school",
    "lv": "hard",
-   "s": "eye"
+   "s": "eye",
+   "pr": "business-school"
   }
  ],
  "game": {
@@ -1148,7 +1363,106 @@
   ],
   "moved": {
    "cook-one": "me-cook"
-  }
+  },
+  "active": [
+   "mkg-groups",
+   "mkg-reviews",
+   "systems"
+  ],
+  "asks": [
+   {
+    "pr": "queen-city",
+    "q": "Are Queen City’s repairs open to new customers?",
+    "w": "The site says current customers only. Your answer decides what gets built there first.",
+    "yes": "Yes, open them",
+    "task": "qc-repairs",
+    "any": true
+   },
+   {
+    "pr": "jung-book",
+    "q": "Should the title page carry your name, and say the book is based on the ideas of C. G. Jung?",
+    "w": "It shows only C. G. Jung, so it reads as if he wrote it.",
+    "task": "jung-name",
+    "any": true
+   },
+   {
+    "pr": "resume",
+    "q": "Fix the line that says you painted the car?",
+    "w": "You said it’s wrong, and it’s still in the video and on the website.",
+    "yes": "Yes, fix it",
+    "task": "resume-line",
+    "any": true
+   },
+   {
+    "pr": "long-series",
+    "q": "Did the film replace the animated series?",
+    "w": "Two of 24 episodes exist, and the film now covers the same story. A yes closes this one as finished.",
+    "task": "series",
+    "any": true,
+    "ends": true
+   },
+   {
+    "pr": "blender-house",
+    "q": "Start on the first bedroom of the Blender house?",
+    "w": "Five of 15 areas are rebuilt. This starts the sixth.",
+    "yes": "Yes, start it",
+    "task": "bedroom",
+    "any": true
+   },
+   {
+    "pr": "jung-film",
+    "q": "Have you watched all of the Jung film, and is it ready to release?",
+    "w": "It’s built, 96 minutes, and private. Only you can say if it’s good.",
+    "yes": "Yes, release it",
+    "change": "There’s something to fix",
+    "task": "h-jung-full",
+    "keep": true
+   },
+   {
+    "pr": "long-film",
+    "q": "Have you watched all of The Long Argument, and is it ready to release?",
+    "w": "It’s built, 94 minutes, and private. Only you can say if it’s good.",
+    "yes": "Yes, release it",
+    "change": "There’s something to fix",
+    "task": "h-long-full",
+    "keep": true
+   },
+   {
+    "pr": "mkg-site",
+    "q": "Is the Buffer key in the staff app?",
+    "w": "With it, the results screen can show how many people saw each post. Paste it only there, never here.",
+    "yes": "Yes, it’s in",
+    "change": "Something’s in the way",
+    "task": "buffer-key",
+    "stay": true
+   },
+   {
+    "pr": "jd-air",
+    "q": "Is a call with J&D set?",
+    "w": "The site is built and waits on facts only they have.",
+    "yes": "Yes, it’s set",
+    "change": "Something’s in the way",
+    "task": "jd-call"
+   },
+   {
+    "pr": "templates",
+    "q": "Is the template showcase online, with its Google sign-in working?",
+    "w": "Those were its last two steps, and I couldn’t confirm if you did them. A yes closes it as finished.",
+    "yes": "Yes, both work",
+    "change": "Something’s left",
+    "task": "show-check",
+    "keep": true,
+    "ends": true
+   },
+   {
+    "pr": "meals",
+    "q": "Is the Year of Meals finished for you?",
+    "w": "All 365 days are planned and public. A yes closes it, and it stays online to cook from.",
+    "yes": "Yes, it’s finished",
+    "change": "Something’s left",
+    "ends": true
+   }
+  ]
  },
  "me": {
   "keystone": "me-lights",
